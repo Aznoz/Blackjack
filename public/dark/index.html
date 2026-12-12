@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tma</title>
+<meta name="theme-color" content="#06090c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2306090c'/%3E%3Cpath d='M32 32L58 16v32z' fill='%23ffd98a' opacity='.85'/%3E%3Ccircle cx='28' cy='32' r='11' fill='%233f7a4a' stroke='%23b6e36a' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="dark.css?v=2">
+</head>
+<body>
+
+<main id="menu" class="screen">
+  <canvas id="mbg" aria-hidden="true"></canvas>
+  <div class="mscroll">
+    <header class="top">
+      <a class="chip" id="back" href="../">← Herna</a>
+      <span class="right">
+        <span class="chip prof" id="prof" hidden><b id="pName"></b><span id="pRec"></span><span class="coins" id="pCoins"><i class="coin"></i><b>0</b></span></span>
+        <button class="chip ico" id="fsBtn" type="button" aria-label="Celá obrazovka" hidden></button>
+        <button class="chip ico" id="musicBtn" type="button" aria-label="Hudba"></button>
+        <button class="chip ico" id="muteBtn" type="button" aria-label="Zvuky"></button>
+      </span>
+    </header>
+    <div class="col">
+      <h1 class="logo" aria-label="Tma"><span>T</span><span>M</span><span>A</span></h1>
+      <p class="sub">Střílečka ve tmě. Vidíš jen to, co osvítíš.</p>
+      <div class="field" id="nameField" hidden><label for="name">Přezdívka</label><input id="name" maxlength="14" autocomplete="nickname" placeholder="Např. Honza"></div>
+      <nav class="btns">
+        <button class="big primary" id="bQuick" type="button"><b>Rychlá online hra</b><small>Najde soupeře, chybějící doplní boti</small></button>
+        <button class="big" id="bBots" type="button"><b>Proti botům</b><small>2 až 4 hráči, tři obtížnosti, coiny</small></button>
+        <button class="big" id="bCreate" type="button"><b>Hra s kamarády</b><small>Založ místnost a pošli kód</small></button>
+        <form class="join" id="joinForm"><input id="code" maxlength="4" placeholder="KÓD" autocomplete="off" autocapitalize="characters" aria-label="Kód místnosti"><button class="big mini" type="submit"><b>Připojit se</b></button></form>
+        <div class="row3">
+          <button class="big sm" id="bShop" type="button"><b>Obchod</b><small id="shopSub">skiny</small></button>
+          <button class="big sm" id="bTrain" type="button"><b>Trénink</b><small>offline, bez coinů</small></button>
+          <button class="big sm" id="bHow" type="button"><b>Jak hrát</b><small>ovládání</small></button>
+        </div>
+      </nav>
+      <p class="status" id="menuStatus" role="status"></p>
+    </div>
+  </div>
+</main>
+
+<div class="modal" id="setupModal" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <button class="x" type="button" data-close aria-label="Zavřít">×</button>
+    <h2 id="setupTitle">Nová hra</h2>
+    <div class="opt"><h3>Počet hráčů celkem</h3><div class="seg" id="slotsSeg"></div><p class="hint" id="slotsHint"></p></div>
+    <div class="opt"><h3>Obtížnost botů</h3><div class="seg col" id="levelSeg"></div></div>
+    <div class="opt"><h3>Hraje se na</h3><div class="seg" id="goalSeg"></div></div>
+    <p class="note" id="setupNote"></p>
+    <button class="big primary" id="setupGo" type="button"><b>Začít</b></button>
+  </div>
+</div>
+
+<div class="modal" id="shopModal" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="shopT">
+    <button class="x" type="button" data-close aria-label="Zavřít">×</button>
+    <h2 id="shopT">Obchod <span class="coins" id="shopCoinsW"><i class="coin"></i><b id="shopCoins">0</b></span></h2>
+    <p class="note" id="shopMsg"></p>
+    <div class="shopgrid" id="shopGrid"></div>
+  </div>
+</div>
+
+<div class="modal" id="howModal" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="howT">
+    <button class="x" type="button" data-close aria-label="Zavřít">×</button>
+    <h2 id="howT">Jak hrát</h2>
+    <ul class="how">
+      <li><b>Tma.</b> Vidíš jen kužel své svítilny a těsné okolí. Zdi světlo zastavují.</li>
+      <li><b>Cizí světlo prozradí.</b> Soupeř se zapnutou svítilnou je vidět z dálky. Vypni svítilnu a plížíš se, ale sám nic nevidíš.</li>
+      <li><b>Výstřel prozradí.</b> Záblesk uvidí každý, kdo na tebe má výhled. Výstřely ze tmy slyšíš a vidíš šipku, odkud přišly.</li>
+      <li><b>Zbraně</b> seženeš na mapě: samopal, brokovnice a puška. Lékárničky doplní 50 zdraví. Po smrti se za 2,5 s vrátíš s pistolí.</li>
+      <li><b>Cíl:</b> první, kdo má potřebný počet zabití, nebo nejvíc zabití po 5 minutách.</li>
+    </ul>
+    <h3>Ovládání (počítač)</h3>
+    <p class="keys"><kbd>W A S D</kbd> pohyb · <kbd>myš</kbd> míření · <kbd>levé tlačítko</kbd> střelba · <kbd>F</kbd> nebo pravé tlačítko svítilna · <kbd>R</kbd> přebití · <kbd>1–4</kbd> nebo <kbd>Q</kbd> zbraň · <kbd>Esc</kbd> menu</p>
+    <h3>Ovládání (telefon)</h3>
+    <p class="keys">Levý palec pohyb, pravý palec míření (po výchylce se střílí). Tlačítka vedle: přebití, svítilna, další zbraň.</p>
+  </div>
+</div>
+
+<main id="lobby" class="screen" hidden>
+  <div class="lbox">
+    <h2 id="lobbyTitle">Místnost</h2>
+    <div class="code"><span>Kód místnosti</span><b id="roomCode">----</b></div>
+    <p class="lset" id="lobbySet"></p>
+    <div class="slots" id="slots"></div>
+    <p class="hint" id="lobbyHint"></p>
+    <button class="big primary" id="startBtn" type="button" hidden><b>Začít hru</b><small>prázdná místa doplní boti</small></button>
+    <button class="big" id="copyLink" type="button"><b>Zkopírovat odkaz</b></button>
+    <button class="link" id="leaveLobby" type="button">Odejít</button>
+  </div>
+</main>
+
+<main id="game" class="screen" hidden>
+  <canvas id="cv"></canvas>
+  <div class="hud" id="hud">
+    <div class="score" id="score"></div>
+    <div class="tm" id="tm">5:00</div>
+    <div class="feed" id="feed" aria-live="polite"></div>
+    <div class="vitals">
+      <div class="hpwrap"><div class="hpbar"><i id="hpFill"></i></div><b id="hpNum">100</b></div>
+      <div class="wpn"><b id="wName">Pistole</b><span id="wAmmo">12</span><small id="wRes">/ ∞</small></div>
+      <div class="rl" id="rl"><i id="rlFill"></i></div>
+      <div class="wslots" id="wslots"></div>
+    </div>
+    <div class="msg" id="msg" hidden></div>
+    <button class="pbtn" id="pauseBtn" type="button" aria-label="Menu"></button>
+    <div class="lightchip" id="lightChip">Svítilna</div>
+  </div>
+  <div class="touch" id="touch" hidden>
+    <div class="zone l" id="zoneL"><div class="stick" id="stickL"><i></i></div></div>
+    <div class="zone r" id="zoneR"><div class="stick" id="stickR"><i></i></div></div>
+    <div class="tbtns"><button type="button" id="tbR" aria-label="Přebít">R</button><button type="button" id="tbF" aria-label="Svítilna">SV</button><button type="button" id="tbW" aria-label="Další zbraň">ZB</button></div>
+  </div>
+  <div class="overlay" id="rotate" hidden><div><b>Otoč telefon na šířku</b><p>Ve hře se lépe míří a víc vidíš.</p></div></div>
+  <div class="overlay" id="conn" hidden><div><b id="connMsg">Spojení se přerušilo…</b></div></div>
+  <div class="overlay" id="pause" hidden><div class="pbox"><h2>Pozastaveno</h2><p class="hint" id="pHint"></p><button class="big primary" id="pResume" type="button"><b>Pokračovat</b></button><button class="big" id="pLeave" type="button"><b>Odejít do menu</b><small id="pLeaveS"></small></button></div></div>
+  <div class="overlay" id="result" hidden><div class="rbox"><h2 id="rTitle">Konec hry</h2><p id="rSub"></p><table class="rank" id="rRank"></table><div class="rcoins" id="rCoins"></div><p class="hint" id="rWait"></p><button class="big primary" id="rAgain" type="button"><b>Odveta</b></button><button class="big" id="rMenu" type="button"><b>Do menu</b></button></div></div>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script src="config.js?v=1"></script>
+<script type="module" src="dark.js?v=1"></script>
+</body>
+</html>
