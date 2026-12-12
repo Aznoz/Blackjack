@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Železné pěsti</title>
+<meta name="theme-color" content="#120609">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23140709'/%3E%3Cpath d='M12 40c0-12 6-20 18-20h8c8 0 14 5 14 13v7c0 6-4 10-10 10H24c-8 0-12-4-12-10z' fill='%23e63946' stroke='%23ffd34d' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M26 24v14M36 24v14M46 30v8' stroke='%23140709' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fight.css?v=1">
+</head>
+<body>
+
+<!-- hlavní menu -->
+<main id="menu" class="screen">
+  <canvas id="mbg" aria-hidden="true"></canvas>
+  <div class="mscroll">
+    <header class="mtop">
+      <a class="chip" id="back" href="../">← Herna</a>
+      <span class="mbtns"><button class="chip ico" id="fsBtn" type="button" aria-label="Celá obrazovka" hidden></button><button class="chip ico" id="musicBtn" type="button" aria-label="Hudba"></button><button class="chip ico" id="muteBtn" type="button" aria-label="Zvuky"></button></span>
+    </header>
+    <h1 class="logo" aria-label="Železné pěsti"><span class="l1">ŽELEZNÉ</span><span class="l2">PĚSTI</span></h1>
+    <div class="mwrap">
+      <section class="panel" id="charCard">
+        <h2>Vyber bojovníka</h2>
+        <div class="chargrid" id="charGrid"></div>
+        <div class="charinfo" id="charInfo"></div>
+      </section>
+      <div class="prof" id="prof" hidden>
+        <div class="pname" id="pName">Hráč</div>
+        <div class="prec" id="pRec"></div>
+        <div class="coinchip" id="pCoins"><i class="coin"></i><b>0</b></div>
+      </div>
+      <label class="field" id="nameField" hidden>Tvoje jméno
+        <input id="name" maxlength="14" autocomplete="nickname" placeholder="Např. Honza">
+      </label>
+      <button class="btn main" id="bBot" type="button"><span><b>Proti botovi</b><small>4 obtížnosti, coiny za výhry</small></span></button>
+      <div class="row2">
+        <button class="btn" id="bQuick" type="button"><b>Online</b><small>rychlý souboj 1 na 1</small></button>
+        <button class="btn" id="bCreate" type="button"><b>Proti kamarádovi</b><small>vytvoř hru s kódem</small></button>
+      </div>
+      <form class="join" id="joinForm"><label for="code">Mám kód od kamaráda</label><input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="KÓD" aria-label="Kód místnosti"><button type="submit">Připojit</button></form>
+      <div class="row3">
+        <button class="btn shopbtn" id="bShop" type="button"><b>Obchod</b><small id="shopSub">skiny bojovníků</small></button>
+        <button class="btn" id="bTrain" type="button"><b>Trénink</b><small>bez coinů, na zkoušku</small></button>
+        <button class="btn" id="bHow" type="button"><b>Jak se hraje</b><small>pohyby a komba</small></button>
+      </div>
+      <p class="status" id="menuStatus"></p>
+    </div>
+  </div>
+</main>
+
+<!-- boj proti botovi / trénink -->
+<div class="modal" id="botModal" hidden>
+  <div class="sheet small">
+    <div class="shead"><h2 id="botTitle">Proti botovi</h2><button class="x" data-close type="button" aria-label="Zavřít">✕</button></div>
+    <h3>Obtížnost</h3>
+    <div class="levels" id="botLevels"></div>
+    <h3>Soupeř</h3>
+    <div class="seg foes" id="botFoes"></div>
+    <p class="muted" id="botNote"></p>
+    <button class="btn main go" id="botGo" type="button"><span><b>Začít souboj</b></span></button>
+  </div>
+</div>
+
+<!-- obchod se skiny -->
+<div class="modal" id="shopModal" hidden>
+  <div class="sheet shop">
+    <div class="shead"><h2>Obchod</h2><div class="coinchip"><i class="coin"></i><b id="shopCoins">0</b></div><button class="x" data-close type="button" aria-label="Zavřít">✕</button></div>
+    <div class="tabs" id="shopTabs"></div>
+    <p class="muted" id="shopMsg"></p>
+    <div class="shopGrid" id="shopGrid"></div>
+  </div>
+</div>
+
+<!-- návod -->
+<div class="modal" id="howModal" hidden>
+  <div class="sheet">
+    <div class="shead"><h2>Jak se hraje</h2><button class="x" data-close type="button" aria-label="Zavřít">✕</button></div>
+    <p class="how0">Vyhraj <b>dvě kola ze tří</b>. Kolo trvá 60 sekund; kdo se ho dočká s větším zbývajícím životem, vyhrává. Útoky zásahem plní <b>metr</b> (dole pod životem) a ten pohání supery.</p>
+    <h3>Ovládání</h3>
+    <table class="keys">
+      <tr><th></th><th>Klávesnice</th><th>Dotyk</th></tr>
+      <tr><td>Pohyb</td><td>← → nebo A D</td><td>levé šipky</td></tr>
+      <tr><td>Skok</td><td>↑, W nebo mezerník</td><td>šipka nahoru (s ← → skočíš šikmo)</td></tr>
+      <tr><td>Dřep</td><td>↓ nebo S</td><td>šipka dolů</td></tr>
+      <tr><td>Pěst</td><td>J nebo Z</td><td>tlačítko P</td></tr>
+      <tr><td>Kop</td><td>K nebo X</td><td>tlačítko K</td></tr>
+      <tr><td>Blok</td><td>L, C nebo Shift</td><td>tlačítko B</td></tr>
+      <tr><td>Speciál</td><td>I nebo V</td><td>tlačítko S</td></tr>
+    </table>
+    <h3>Útoky</h3>
+    <ul class="moves">
+      <li><b>P</b> jab → <b>P</b> přímý → <b>P</b> hák: řetěz tří úderů</li>
+      <li><b>K</b> kopanec → <b>K</b> kop do těla → <b>K</b> otočka: řetěz tří kopů, otočka srazí</li>
+      <li><b>↓ + P</b> uppercut: vyhodí soupeře do vzduchu, hodí se proti skokům</li>
+      <li><b>↓ + K</b> podmetení: nízký útok, který shodí. Blokuje se jen v dřepu (↓ + B)</li>
+      <li><b>→ + K</b> koleno: po zásahu navazuje další útok (P nebo K)</li>
+      <li><b>→ + P</b> těžká rána: pomalá, silná, míří shora (stojící blok ji zastaví, dřep ne)</li>
+      <li><b>Skok + P / K</b> skoková pěst a kop: míří shora, blokuje se vstoje</li>
+      <li><b>B</b> blok vstoje, <b>↓ + B</b> blok v dřepu</li>
+    </ul>
+    <h3>Komba</h3>
+    <p>Když útok zasáhne, můžeš na něj <b>hned navázat</b>: stiskni další tlačítko ještě během útoku, nemusíš čekat. Zásah ti dá výhodu (soupeř je v šoku déle, než ty dohráváš). Navazování funguje i do speciálů: <b>P P S</b>, <b>→ K P P</b>, <b>↓ P + S</b>.</p>
+    <h3>Speciály postav</h3>
+    <ul class="moves"><li><b>S</b> základní speciál (např. střela)</li><li><b>↓ + S</b> druhý speciál (výkop, klouzavý sek, krápník…)</li><li><b>→ + S</b> super za 50 % metru (když metr nemáš, spustí se obyčejný speciál)</li></ul>
+    <p class="muted">Coiny dostaneš za zápas, který opravdu odehraješ (aspoň 8 útoků, soupeř taky) a za výhry. Za coiny kupuješ v obchodě skiny bojovníků.</p>
+  </div>
+</div>
+
+<!-- čekárna -->
+<main id="lobby" class="screen center" hidden>
+  <div class="panel lobbyp">
+    <h2 id="lobbyTitle">Čekárna</h2>
+    <div class="codebox"><span>Kód místnosti</span><b id="roomCode">----</b></div>
+    <div class="slots" id="slots"></div>
+    <h3>Bojovník</h3>
+    <div class="chargrid small" id="lobbyChars"></div>
+    <p class="muted" id="lobbyHint"></p>
+    <button class="btn main go" id="startBtn" type="button" hidden><span><b>Začít souboj</b></span></button>
+    <button class="btn small" id="copyLink" type="button"><b>Zkopírovat odkaz</b></button>
+    <button class="link" id="leaveLobby" type="button">Odejít</button>
+  </div>
+</main>
+
+<!-- souboj -->
+<main id="game" class="screen" hidden>
+  <canvas id="cv"></canvas>
+  <div class="hud" id="hud">
+    <div class="hbar left" id="hbar0"><div class="hname"><b id="hn0">–</b><span id="hc0"></span></div><div class="hp"><i class="ghost" id="hg0"></i><i class="fill" id="hf0"></i></div><div class="meter"><i id="hm0"></i></div><div class="pips" id="hp0"></div></div>
+    <div class="timer"><b id="tm">60</b><small id="rd">KOLO 1</small></div>
+    <div class="hbar right" id="hbar1"><div class="hname"><b id="hn1">–</b><span id="hc1"></span></div><div class="hp"><i class="ghost" id="hg1"></i><i class="fill" id="hf1"></i></div><div class="meter"><i id="hm1"></i></div><div class="pips" id="hp1"></div></div>
+  </div>
+  <div class="combo left" id="cmb0" hidden></div><div class="combo right" id="cmb1" hidden></div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="gtop"><button class="chip ico" id="pauseBtn" type="button" aria-label="Menu souboje"></button></div>
+  <div class="touch" id="touch" hidden>
+    <div class="dpad">
+      <button type="button" data-b="U" aria-label="Skok" class="up"><svg viewBox="0 0 24 24"><path d="M12 5l8 10H4z"/></svg></button>
+      <button type="button" data-b="L" aria-label="Doleva" class="lf"><svg viewBox="0 0 24 24"><path d="M5 12l10-8v16z"/></svg></button>
+      <button type="button" data-b="R" aria-label="Doprava" class="rt"><svg viewBox="0 0 24 24"><path d="M19 12L9 4v16z"/></svg></button>
+      <button type="button" data-b="D" aria-label="Dřep" class="dn"><svg viewBox="0 0 24 24"><path d="M12 19L4 9h16z"/></svg></button>
+    </div>
+    <div class="acts">
+      <button type="button" data-b="P" class="a-p"><b>P</b><small>pěst</small></button>
+      <button type="button" data-b="K" class="a-k"><b>K</b><small>kop</small></button>
+      <button type="button" data-b="B" class="a-b"><b>B</b><small>blok</small></button>
+      <button type="button" data-b="S" class="a-s"><b>S</b><small>speciál</small></button>
+    </div>
+  </div>
+  <div class="overlay" id="rotate" hidden><div><svg viewBox="0 0 64 64" width="72" height="72"><rect x="18" y="6" width="28" height="52" rx="6" fill="none" stroke="#ffd34d" stroke-width="4"/><path d="M52 18c6 4 8 10 6 16M58 34l-6-1 2-6" fill="none" stroke="#ffd34d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Otoč telefon na šířku</p></div></div>
+  <div class="overlay" id="conn" hidden><div><p id="connMsg">Připojování…</p></div></div>
+  <div class="overlay" id="pause" hidden><div class="sheet small"><h2>Souboj</h2><button class="btn main go" id="pResume" type="button"><span><b>Pokračovat</b></span></button><button class="btn" id="pLeave" type="button"><b id="pLeaveT">Odejít</b><small id="pLeaveS"></small></button></div></div>
+  <div class="overlay result" id="result" hidden>
+    <div class="rbox"><h2 id="rTitle"></h2><p id="rSub"></p><div class="rcoins" id="rCoins"></div>
+      <div class="rbtn"><button class="btn main go" id="rAgain" type="button"><span><b>Odveta</b></span></button><button class="btn" id="rMenu" type="button"><b>Do menu</b></button></div>
+      <p class="muted" id="rWait"></p></div>
+  </div>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script src="config.js?v=1"></script>
+<script type="module" src="fight.js?v=1"></script>
+</body>
+</html>

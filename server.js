@@ -164,6 +164,18 @@ function cleanHopik(t) {   // Hopík: vybraná postavička, výhry zápasů, ode
   return out;
 }
 
+function cleanFight(t) {   // Železné pěsti: vybraná postava, výhry/prohry, coiny a koupené skiny (podrobná kontrola je v fight/fight.js, fightOf)
+  t = t && typeof t === 'object' ? t : {};
+  const n = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1e7, Math.floor(v))) : 0);
+  const c = Math.floor(Number(t.char));
+  const out = { char: Number.isFinite(c) && c >= 0 && c < 64 ? c : -1, wins: n(t.wins), games: n(t.games), losses: n(t.losses), kos: n(t.kos) };
+  if (Number.isFinite(t.coins)) out.coins = n(t.coins);   // bez `coins` začíná hráč na startovních 100 (fight/fight.js)
+  const KEY = /^[a-z]{2,6}[0-9]$/;   // koupený skin (např. kai2) a nasazené skiny podle postavy
+  if (Array.isArray(t.own)) out.own = [...new Set(t.own.filter((k) => typeof k === 'string' && KEY.test(k)))].slice(0, 40);
+  if (t.eq && typeof t.eq === 'object') { const eq = {}; for (const cc of ['kai', 'bru', 'mira', 'zed']) if (typeof t.eq[cc] === 'string' && KEY.test(t.eq[cc])) eq[cc] = t.eq[cc]; out.eq = eq; }
+  return out;
+}
+
 function cleanGolf(t) {   // Minigolf: barva míčku, výhry zápasů, odehrané zápasy, jamky na jednu ránu, dokončené jamky, coiny a obchod (podrobná kontrola je v golf/golf.js, golfOf)
   t = t && typeof t === 'object' ? t : {};
   const n = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1e7, Math.floor(v))) : 0);
@@ -211,6 +223,7 @@ function makeAccount(key, d = {}) {
     bombic: cleanBombic(d.bombic), // Bombic: zkušenosti a statistiky
     hopik: cleanHopik(d.hopik), // Hopík: postavička a statistiky
     golf: cleanGolf(d.golf), // Minigolf: barva míčku a statistiky
+    fight: cleanFight(d.fight), // Železné pěsti: postava, statistiky, coiny a skiny
     mecha: cleanMecha(d.mecha), // Mecha Aréna: coiny, karty, sestava robota, kampaň
     lastUpload: 0,
     createdAt: d.createdAt || Date.now(),
@@ -230,7 +243,7 @@ async function loadAccounts() {
     for (const [key, a] of Object.entries(raw)) {
       if (!a || typeof a.balance !== 'number') continue;
       // úklid: anonymní účty, které nikdy nehrály a 30 dní se neozvaly (účty propojené s Googlem se nemažou)
-      if (!key.startsWith('g:') && (!a.stats || !a.stats.rounds) && !(a.tank && a.tank.xp) && !(a.arena && a.arena.xp) && !(a.bombic && a.bombic.xp) && !(a.hopik && a.hopik.games) && !(a.golf && a.golf.games) && !(a.mecha && (a.mecha.games || a.mecha.opened)) && (a.lastSeen || 0) < cutoff) continue;
+      if (!key.startsWith('g:') && (!a.stats || !a.stats.rounds) && !(a.tank && a.tank.xp) && !(a.arena && a.arena.xp) && !(a.bombic && a.bombic.xp) && !(a.hopik && a.hopik.games) && !(a.golf && a.golf.games) && !(a.fight && a.fight.games) && !(a.mecha && (a.mecha.games || a.mecha.opened)) && (a.lastSeen || 0) < cutoff) continue;
       accounts.set(key, makeAccount(key, a));
     }
     console.log(`Načteno ${accounts.size} účtů.`);
@@ -354,7 +367,7 @@ function saveNow() {
   try {
     const out = {};
     for (const [k, a] of accounts) {
-      out[k] = { name: a.name, balance: a.balance, clawPlays: a.clawPlays | 0, bombAt: a.bombAt || 0, wheelBonus: a.wheelBonus ? 1 : 0, zsTries: a.zsTries | 0, cpCoins: a.cpCoins | 0, zsLetters: a.zsLetters | 0, items: Array.isArray(a.items) ? a.items : [], tank: a.tank, arena: a.arena, bombic: a.bombic, hopik: a.hopik, golf: a.golf, mecha: a.mecha, stats: a.stats, avatar: a.avatar, custom: a.custom, createdAt: a.createdAt, lastSeen: a.lastSeen };
+      out[k] = { name: a.name, balance: a.balance, clawPlays: a.clawPlays | 0, bombAt: a.bombAt || 0, wheelBonus: a.wheelBonus ? 1 : 0, zsTries: a.zsTries | 0, cpCoins: a.cpCoins | 0, zsLetters: a.zsLetters | 0, items: Array.isArray(a.items) ? a.items : [], tank: a.tank, arena: a.arena, bombic: a.bombic, hopik: a.hopik, golf: a.golf, mecha: a.mecha, fight: a.fight, stats: a.stats, avatar: a.avatar, custom: a.custom, createdAt: a.createdAt, lastSeen: a.lastSeen };
     }
     store.write('players', JSON.stringify(out));
     const g = {};
@@ -1228,6 +1241,11 @@ async function handleApi(req, res, p) {
       const r = hopik.api(p.slice('/api/hopik/'.length), await readJson(req));
       return apiJson(res, r.status, r.json, cors);
     }
+    if (p.startsWith('/api/fight/') && req.method === 'POST') { // Železné pěsti: me (profil), char (postava), buy/equip (obchod se skiny)
+      if (!fight) return apiJson(res, 503, { error: 'Server se spouští.' }, cors);
+      const r = fight.api(p.slice('/api/fight/'.length), await readJson(req));
+      return apiJson(res, r.status, r.json, cors);
+    }
     if (p.startsWith('/api/golf/') && req.method === 'POST') { // Minigolf: me (profil), color (uložení barvy míčku)
       if (!golf) return apiJson(res, 503, { error: 'Server se spouští.' }, cors);
       const r = golf.api(p.slice('/api/golf/'.length), await readJson(req));
@@ -1357,6 +1375,10 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify({ ok: true, ...(hopik ? hopik.stats() : {}), uptime: Math.round(process.uptime()) }));
   }
+  if (p === '/fight/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+    return res.end(JSON.stringify({ ok: true, ...(fight ? fight.stats() : {}), uptime: Math.round(process.uptime()) }));
+  }
   if (p === '/sachy/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ ok: true, ...(sachy ? sachy.stats() : {}), uptime: Math.round(process.uptime()) }));
@@ -1484,6 +1506,12 @@ let mecha = null;
 import('./mecha/mecha.js').then((m) => { m.init({ resolveAccount, markDirty, TOKEN_RE }); mecha = m; console.log('Mecha Aréna: načteno (WebSocket /mecha).'); }).catch((e) => console.error('Mecha Aréna se nenačetla:', e.message));
 mwss.on('connection', (ws) => { if (!mecha) { ws.close(1013, 'Server se spouští, zkus to za chvilku.'); return; } mecha.handleConnection(ws); });
 
+// patnáctá cesta: /fight = Železné pěsti (bojovka 1 na 1 z boku, složka fight/): online nebo proti botovi, coiny, výhry a skiny se ukládají v účtu
+const fwss = new WebSocketServer({ noServer: true, maxPayload: 512 });
+let fight = null;
+import('./fight/fight.js').then((m) => { m.init({ resolveAccount, markDirty, TOKEN_RE }); fight = m; console.log('Železné pěsti: načteno (WebSocket /fight).'); }).catch((e) => console.error('Železné pěsti se nenačetly:', e.message));
+fwss.on('connection', (ws) => { if (!fight) { ws.close(1013, 'Server se spouští, zkus to za chvilku.'); return; } fight.handleConnection(ws); });
+
 server.on('upgrade', (req, socket, head) => {
   let p;
   try { p = new URL(req.url, 'http://x').pathname; } catch (e) { return socket.destroy(); }
@@ -1491,7 +1519,7 @@ server.on('upgrade', (req, socket, head) => {
     socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
     return socket.destroy();
   }
-  const target = p === '/ws' ? wss : p === '/hockey' ? hwss : p === '/komora' ? kwss : p === '/bomba' ? bwss : p === '/stvanice' ? swss : p === '/sachy' ? cwss : p === '/obesenec' ? owss : p === '/kresleni' ? dwss : p === '/tanks' ? twss : p === '/arena' ? awss : p === '/bombic' ? bwss2 : p === '/hopik' ? hpwss : p === '/golf' ? gwss : p === '/mecha' ? mwss : null;
+  const target = p === '/ws' ? wss : p === '/hockey' ? hwss : p === '/komora' ? kwss : p === '/bomba' ? bwss : p === '/stvanice' ? swss : p === '/sachy' ? cwss : p === '/obesenec' ? owss : p === '/kresleni' ? dwss : p === '/tanks' ? twss : p === '/arena' ? awss : p === '/bombic' ? bwss2 : p === '/hopik' ? hpwss : p === '/golf' ? gwss : p === '/mecha' ? mwss : p === '/fight' ? fwss : null;
   if (!target) return socket.destroy();
   target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
 });
