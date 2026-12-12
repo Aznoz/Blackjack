@@ -1,5 +1,5 @@
 // TMA – kreslení: mapa (předrenderovaná), postavy shora, předměty, světla a tma. Vše vlastní grafika kreslená kódem.
-import * as K from './shared.js?v=1';
+import * as K from './shared.js?v=2';
 const { TILE, MW, MH, WW, WH } = K;
 const THEMES = [
   { floor: ['#1b2127', '#1e252c'], line: '#10151a', wall: '#3b4650', top: '#56636f', edge: '#0b0e11', accent: '#7ee0ff' },
@@ -45,8 +45,9 @@ export function cutLights(g, map, lights) {
     if (L.amb > 0) { const poly = visPoly(map, L.x, L.y, 0, Math.PI * 2, L.amb, 40); const gr = g.createRadialGradient(L.x, L.y, 4, L.x, L.y, L.amb); gr.addColorStop(0, `rgba(0,0,0,${L.ambA ?? 1})`); gr.addColorStop(0.6, `rgba(0,0,0,${(L.ambA ?? 1) * 0.65})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; fillPoly(g, poly); }
     if (L.cone) {
       for (const [k, al] of [[1.18, 0.55], [1, 1], [0.8, 1]]) {
-        const poly = visPoly(map, L.x, L.y, L.aim - K.CONE_HALF * k, L.aim + K.CONE_HALF * k, K.CONE_RANGE * (k === 1.18 ? 1.05 : 1), 42);
-        const gr = g.createRadialGradient(L.x, L.y, 10, L.x, L.y, K.CONE_RANGE); gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.55, `rgba(0,0,0,${al * 0.9})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; fillPoly(g, poly);
+        const CH = L.half || K.CONE_HALF, CR = L.range || K.CONE_RANGE;
+        const poly = visPoly(map, L.x, L.y, L.aim - CH * k, L.aim + CH * k, CR * (k === 1.18 ? 1.05 : 1), 42);
+        const gr = g.createRadialGradient(L.x, L.y, 10, L.x, L.y, CR); gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.55, `rgba(0,0,0,${al * 0.9})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; fillPoly(g, poly);
       }
     }
   }
@@ -57,14 +58,16 @@ export function tintLights(g, map, lights) {
   g.globalCompositeOperation = 'lighter';
   for (const L of lights) {
     if (!L.cone || !L.tint) continue;
-    const poly = visPoly(map, L.x, L.y, L.aim - K.CONE_HALF, L.aim + K.CONE_HALF, K.CONE_RANGE, 36);
-    const gr = g.createRadialGradient(L.x, L.y, 10, L.x, L.y, K.CONE_RANGE); gr.addColorStop(0, hexA(L.tint, 0.16)); gr.addColorStop(1, hexA(L.tint, 0)); g.fillStyle = gr; fillPoly(g, poly);
+    const CH = L.half || K.CONE_HALF, CR = L.range || K.CONE_RANGE;
+    const poly = visPoly(map, L.x, L.y, L.aim - CH, L.aim + CH, CR, 36);
+    const gr = g.createRadialGradient(L.x, L.y, 10, L.x, L.y, CR); gr.addColorStop(0, hexA(L.tint, 0.16)); gr.addColorStop(1, hexA(L.tint, 0)); g.fillStyle = gr; fillPoly(g, poly);
   }
   g.globalCompositeOperation = 'source-over';
 }
 export function hexA(h, a) { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
 // ---------------------------------------------------------------- postava
-const GUN = [[12, 4, '#3a3f46'], [20, 5, '#2a2f36'], [27, 6, '#4a3a2c'], [33, 4, '#2f3a30']];
+export const GUN = [[12, 4, '#3a3f46'], [20, 5, '#2a2f36'], [27, 6, '#4a3a2c'], [33, 4, '#2f3a30'],
+  [15, 5, '#5a5f66'], [28, 5, '#2e3a2a'], [26, 7, '#5a4630'], [42, 4, '#262c33'], [30, 9, '#3a3436'], [26, 8, '#6a3a22']];
 export function drawPlayer(g, P) {
   const [body, trim] = P.c; const a = P.aim;
   g.save(); g.translate(P.x, P.y);
@@ -77,7 +80,9 @@ export function drawPlayer(g, P) {
   const [gl, gt, gc] = GUN[P.w || 0];
   g.strokeStyle = body; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -11); g.lineTo(11, -3); g.moveTo(0, 11); g.lineTo(11, 3); g.stroke();
   g.fillStyle = gc; g.fillRect(8, -gt / 2, gl, gt); g.fillStyle = '#0c0d0f'; g.fillRect(8 + gl - 4, -gt / 2 - 0.5, 4, gt + 1);
-  if (P.w === 3) { g.fillStyle = '#111'; g.fillRect(16, -gt / 2 - 3, 8, 3); }
+  if (P.w === 3 || P.w === 7) { g.fillStyle = '#111'; g.fillRect(16, -gt / 2 - 3, 8, 3); }
+  if (P.w === 8) { g.fillStyle = '#15181b'; g.fillRect(12, -gt / 2 - 2, gl - 6, 2); g.fillRect(12, gt / 2, gl - 6, 2); }
+  if (P.w === 9) { g.fillStyle = '#ff9a3a'; g.beginPath(); g.arc(8 + gl, 0, 2.4, 0, 6.3); g.fill(); }
   g.fillStyle = '#d9b08c'; g.beginPath(); g.arc(11, -3, 3, 0, 6.3); g.arc(11, 3, 3, 0, 6.3); g.fill();
   g.fillStyle = trim; g.beginPath(); g.arc(0, 0, 8.5, 0, 6.3); g.fill();
   g.fillStyle = body; g.beginPath(); g.arc(-1, 0, 7, 0, 6.3); g.fill();
@@ -92,10 +97,10 @@ export function drawPickup(g, kind, t, on, glow) {
   g.save(); const bob = Math.sin(t * 0.004) * 2;
   if (!on) { g.globalAlpha = 0.25; }
   g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(2, 8, 13, 6, 0, 0, 6.3); g.fill(); g.translate(0, bob);
-  if (kind === 'hp') { g.fillStyle = '#e8e8e8'; g.fillRect(-11, -11, 22, 22); g.fillStyle = '#d11f2d'; g.fillRect(-3.5, -8, 7, 16); g.fillRect(-8, -3.5, 16, 7); }
-  else { const gi = kind === 'smg' ? 1 : kind === 'shotgun' ? 2 : 3; const [gl, gt, gc] = GUN[gi]; g.rotate(-0.4); g.fillStyle = '#1c1f23'; g.fillRect(-gl / 2 - 3, -gt / 2 - 3, gl + 6, gt + 6); g.fillStyle = gc; g.fillRect(-gl / 2, -gt / 2, gl, gt); g.fillStyle = '#c9ced4'; g.fillRect(-gl / 2, -1, gl, 2); g.fillStyle = '#8a929c'; g.fillRect(-gl / 2 + 3, gt / 2, 6, 7); }
+  if (kind === 0) { g.fillStyle = '#e8e8e8'; g.fillRect(-11, -11, 22, 22); g.fillStyle = '#d11f2d'; g.fillRect(-3.5, -8, 7, 16); g.fillRect(-8, -3.5, 16, 7); }
+  else { const [gl, gt, gc] = GUN[kind]; g.rotate(-0.4); g.fillStyle = '#1c1f23'; g.fillRect(-gl / 2 - 3, -gt / 2 - 3, gl + 6, gt + 6); g.fillStyle = gc; g.fillRect(-gl / 2, -gt / 2, gl, gt); g.fillStyle = '#c9ced4'; g.fillRect(-gl / 2, -1, gl, 2); g.fillStyle = '#8a929c'; g.fillRect(-gl / 2 + 3, gt / 2, 6, 7); }
   g.restore();
-  if (glow && on) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(0, 0, 2, 0, 0, 34); const col = kind === 'hp' ? '#ff4a5a' : '#ffd24a'; gr.addColorStop(0, hexA(col, 0.35 + Math.sin(t * 0.005) * 0.1)); gr.addColorStop(1, hexA(col, 0)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 34, 0, 6.3); g.fill(); g.restore(); }
+  if (glow && on) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(0, 0, 2, 0, 0, 34); const col = kind === 0 ? '#ff4a5a' : '#ffd24a'; gr.addColorStop(0, hexA(col, 0.35 + Math.sin(t * 0.005) * 0.1)); gr.addColorStop(1, hexA(col, 0)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 34, 0, 6.3); g.fill(); g.restore(); }
 }
 export function drawTracer(g, e, k, color) {
   g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';

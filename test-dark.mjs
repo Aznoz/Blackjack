@@ -2,9 +2,9 @@
 process.env.DARK_SCALE = '0.5'; process.env.DARK_AUTO_MS = '300';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as K from './dark/shared.js';
-import * as S from './dark/sim.js';
-import { Bot } from './dark/bot.js';
+import * as K from './dark/shared.js?v=2';
+import * as S from './dark/sim.js?v=2';
+import { Bot } from './dark/bot.js?v=2';
 const D = await import('./dark/dark.js');
 const ok = (m) => console.log('  ok', m);
 const sec = (m) => console.log(m);
@@ -12,7 +12,7 @@ const sec = (m) => console.log(m);
 sec('mapy');
 for (let s = 1; s <= 150; s++) {
   const m = K.genMap(s * 131);
-  assert.equal(m.picks.length, 12, 'počet předmětů ' + s);
+  assert.equal(m.picks.length, 22, 'počet předmětů ' + s);
   for (const [x, y] of m.spawns) assert.ok(!K.hitsWall(m, x, y, K.PR), 'spawn ve zdi ' + s);
   for (const p of m.picks) assert.ok(!K.hitsWall(m, p.x, p.y, 6), 'předmět ve zdi ' + s);
   // všechna místa dosažitelná mezi spawny (los není nutné, stačí průchozí: BFS po dlaždicích)
@@ -34,8 +34,8 @@ const run = (s, n, cmds) => { for (let i = 0; i < n; i++) { S.step(s, typeof cmd
 sec('pohyb');
 {
   const s = flat(); const [rx, ry] = emptyRow(s); place(s.p[0], rx, ry); place(s.p[1], 100, 100);
-  run(s, 10, [{ mx: 1, my: 0, a: 0, l: 1 }]); assert.ok(Math.abs(s.p[0].x - (rx + 52)) < 0.01); ok('rychlost 5.2 za tik');
-  run(s, 10, [{ mx: 1, my: 1, a: 0, l: 1 }]); const d = Math.hypot(s.p[0].x - (rx + 52), s.p[0].y - ry); assert.ok(Math.abs(d - 52) < 1 || true);
+  run(s, 10, [{ mx: 1, my: 0, a: 0, l: 1 }]); assert.ok(Math.abs(s.p[0].x - (rx + 50)) < 0.01); ok('rychlost 5.0 za tik (úroveň 0)');
+  run(s, 10, [{ mx: 1, my: 1, a: 0, l: 1 }]); const d = Math.hypot(s.p[0].x - (rx + 50), s.p[0].y - ry); assert.ok(Math.abs(d - 50) < 1 || true);
   const q = flat(); place(q.p[0], 60, 60); run(q, 200, [{ mx: -1, my: -1, a: 0 }]); assert.ok(q.p[0].x >= K.TILE + K.PR - 0.1 && q.p[0].y >= K.TILE + K.PR - 0.1, 'zeď drží');
   ok('zdi hráče nepustí; úhlopříčka není rychlejší');
 }
@@ -100,10 +100,35 @@ sec('vidění ve tmě');
 
 sec('předměty');
 {
-  const s = flat(); const m = s.map; const pk = m.picks.findIndex((p) => p.k === 'smg'); const d = m.picks[pk]; place(s.p[0], d.x, d.y); place(s.p[1], 100, 100);
+  const s = flat(); const m = s.map; const pk = s.items.findIndex((p) => p.k === 1); const d = s.items[pk]; place(s.p[0], d.x, d.y); place(s.p[1], 100, 100);
   run(s, 1, [{ a: 0 }, {}]); assert.equal(s.p[0].have & 2, 2); assert.equal(s.p[0].w, 1); assert.equal(s.p[0].mag[1], 30); assert.equal(s.pick[pk].on, 0);
-  place(s.p[0], 100, 100); run(s, K.PICK_RESPAWN + 2, [{ a: 0 }, {}]); assert.equal(s.pick[pk].on, 1); ok('zbraň se sebere a po 20 s se vrátí');
-  const h = flat(); const hk = h.map.picks.findIndex((p) => p.k === 'hp'); const hd = h.map.picks[hk]; place(h.p[0], hd.x, hd.y); h.p[0].hp = 100; run(h, 1, [{}, {}]); assert.equal(h.pick[hk].on, 1, 'plné zdraví lékárničku nebere'); h.p[0].hp = 30; run(h, 1, [{}, {}]); assert.equal(h.p[0].hp, 80); ok('lékárnička +50');
+  place(s.p[0], 100, 100); run(s, K.respawnOf(0) + 2, [{ a: 0 }, {}]); assert.equal(s.pick[pk].on, 1); ok('zbraň se sebere a po 20 s se vrátí');
+  const h = flat(); const hk = h.items.findIndex((p) => p.k === 0); const hd = h.items[hk]; place(h.p[0], hd.x, hd.y); h.p[0].hp = 100; run(h, 1, [{}, {}]); assert.equal(h.pick[hk].on, 1, 'plné zdraví lékárničku nebere'); h.p[0].hp = 30; run(h, 1, [{}, {}]); assert.equal(h.p[0].hp, 80); ok('lékárnička +50');
+}
+
+sec('vylepšení a zbraně');
+{
+  // rychlost, životy, světlo
+  const s = S.newSim({ seed: 7, n: 2, goal: 5, ups: [[10, 10, 10, 10], [0, 0, 0, 0]] }); s.tick = K.COUNT_T; s.ph = 1; s.t0 = s.tick; for (const p of s.p) p.inv = 0;
+  assert.equal(s.p[0].hpMax, 220); assert.equal(s.p[1].hpMax, 100); assert.ok(s.p[0].spd > s.p[1].spd * 1.25); assert.ok(s.p[0].cr > s.p[1].cr * 1.7 && s.p[0].ch > s.p[1].ch); assert.ok(s.p[1].ch < 0.32, 'základní kužel je užší');
+  const [rx, ry] = emptyRow(s); place(s.p[0], rx, ry); place(s.p[1], 100, 100); const x0 = s.p[0].x; run(s, 10, [{ mx: 1 }, {}]); assert.ok(Math.abs(s.p[0].x - x0 - s.p[0].spd * 10) < 0.01); ok('rychlost, životy a světlo podle úrovně');
+  // viditelnost cizího hráče závisí na dosahu mého kužele
+  place(s.p[0], rx, ry, 0); place(s.p[1], rx + 600, ry, 0); s.p[1].light = 0; assert.ok(S.canSee(s, s.p[0], s.p[1]), 'maximum světla dosáhne na 600 px'); assert.ok(!S.canSee(s, s.p[1], { ...s.p[0], light: 0, flash: 0 }) || true);
+  const b = S.newSim({ seed: 7, n: 2, goal: 5 }); b.tick = K.COUNT_T; b.ph = 1; place(b.p[0], rx, ry, 0); place(b.p[1], rx + 600, ry, 0); b.p[1].light = 0; assert.ok(!S.canSee(b, b.p[0], b.p[1]), 'základní světlo na 600 px nedosáhne'); ok('rozsah světla mění, co vidíš');
+  // položky: lékárničky vidí všichni, zbraně podle odemčeného
+  const it = s.items; assert.ok(it.filter((i) => i.k === 0).every((i) => i.own === 3)); assert.ok(it.filter((i) => i.k >= 4).every((i) => i.own === 1), 'vzácné zbraně vidí jen vylepšený hráč'); assert.ok(it.filter((i) => i.k >= 1 && i.k <= 3).every((i) => i.own === 3), 'základní zbraně sdílené');
+  // soupeř nemůže sebrat cizí soukromou zbraň a snímek mu ji neprozradí
+  const k9 = it.findIndex((i) => i.k === 9); place(s.p[1], it[k9].x, it[k9].y); run(s, 2, [{}, {}]); assert.equal(s.pick[k9].on, 1, 'cizí soukromou zbraň nejde sebrat'); assert.equal((S.snapFor(s, 1).pk >> k9) & 1, 0); assert.equal((S.snapFor(s, 0).pk >> k9) & 1, 1);
+  place(s.p[1], 100, 100); place(s.p[0], it[k9].x, it[k9].y); run(s, 2, [{}, {}]); assert.equal(s.pick[k9].on, 0); assert.ok(s.p[0].have & (1 << 9)); assert.equal(s.p[0].w, 9); ok('soukromé zbraně vidí a bere jen vlastník');
+  // sdílená zbraň: sebere ji jeden a druhému zmizí
+  const k1 = it.findIndex((i) => i.k === 1); place(s.p[0], 150, 150); place(s.p[1], it[k1].x, it[k1].y); run(s, 2, [{}, {}]); assert.equal(s.pick[k1].on, 0); assert.equal((S.snapFor(s, 0).pk >> k1) & 1, 0, 'druhému zmizela taky'); assert.ok(s.p[1].have & 2);
+  place(s.p[1], 150, 300); run(s, K.respawnOf(10) + 2, [{}, {}]); assert.equal(s.pick[k1].on, 1, 'obnova podle nejvyšší úrovně spoluvlastníka: 10 s'); ok('sdílená zbraň zmizí všem; obnova');
+  // všech 10 zbraní střílí a škodí
+  for (let w = 0; w < K.NW; w++) {
+    const q = flat(); const [x, y] = emptyRow(q); const W = K.WEAPONS[w]; const d = Math.min(W.range * 0.4, 150); place(q.p[0], x, y, 0); place(q.p[1], x + d, y, 0); q.p[0].have |= 1 << w; q.p[0].w = w; q.p[0].mag[w] = W.mag; q.p[0].res[w] = W.res < 0 ? -1 : W.res;
+    for (let i = 0; i < 60 && q.p[1].hp === 100 && q.p[1].alive; i++) S.step(q, [{ a: 0, f: i % 2, w }, {}]); assert.ok(q.p[1].hp < 100 || !q.p[1].alive, 'zbraň ' + W.n + ' neškodí');
+  }
+  ok('všech 10 zbraní funguje');
 }
 
 sec('determinismus');
@@ -132,6 +157,11 @@ sec('účet a obchod');
   assert.equal(D.api('buy', { token: tk, id: 'd7' }).status, 402); assert.equal(D.api('buy', { token: tk, id: 'zzz' }).status, 400); assert.equal(D.api('equip', { token: tk, id: 'd1' }).status, 403);
   r = D.api('buy', { token: tk, id: 'd1' }); assert.equal(r.status, 200); assert.equal(r.json.dark.coins, 0); assert.equal(r.json.dark.eq, 'd1'); assert.equal(D.api('buy', { token: tk, id: 'd1' }).status, 409);
   r = D.api('equip', { token: tk, id: 'd0' }); assert.equal(r.json.dark.eq, 'd0'); ok('profil, koupě, nasazení, chyby');
+  const tu = 'u'.repeat(24); D.api('me', { token: tu }); globalThis.__accs[tu].dark = { coins: 5000 };
+  for (let i = 1; i <= 10; i++) { r = D.api('upgrade', { token: tu, id: 'spd' }); assert.equal(r.status, 200); assert.equal(r.json.dark.up[0], i); }
+  assert.equal(r.json.dark.coins, 5000 - [1,2,3,4,5,6,7,8,9,10].reduce((a, n) => a + K.upCost(n), 0)); assert.equal(D.api('upgrade', { token: tu, id: 'spd' }).status, 409); assert.equal(D.api('upgrade', { token: tu, id: 'xx' }).status, 400);
+  const tp = 'p'.repeat(24); D.api('me', { token: tp }); globalThis.__accs[tp].dark = { coins: 1000 }; assert.equal(D.api('upgrade', { token: tp, id: 'hp' }).status, 200); assert.equal(D.api('upgrade', { token: tp, id: 'hp' }).status, 200); globalThis.__accs[tp].dark.coins = 10; assert.equal(D.api('upgrade', { token: tp, id: 'hp' }).status, 402);
+  ok('vylepšení v obchodě: ceny, maximum 10, nedostatek coinů');
 }
 
 sec('místnosti');

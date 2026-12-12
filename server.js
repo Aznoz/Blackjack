@@ -183,6 +183,7 @@ function cleanDark(t) {   // Tma: výhry, zápasy, zabití, coiny a koupené ski
   if (Number.isFinite(t.coins)) out.coins = n(t.coins);   // bez `coins` začíná hráč na startovních 100
   if (Array.isArray(t.own)) out.own = [...new Set(t.own.filter((k) => typeof k === 'string' && /^d[0-9]$/.test(k)))].slice(0, 20);
   if (typeof t.eq === 'string' && /^d[0-9]$/.test(t.eq)) out.eq = t.eq;
+  if (Array.isArray(t.up)) out.up = [0, 1, 2, 3].map((i) => { const v = Math.floor(Number(t.up[i])); return Number.isFinite(v) ? Math.max(0, Math.min(10, v)) : 0; });   // vylepšení: rychlost, světlo, životy, zbraně (0–10)
   return out;
 }
 

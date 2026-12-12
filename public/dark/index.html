@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2306090c'/%3E%3Cpath d='M32 32L58 16v32z' fill='%23ffd98a' opacity='.85'/%3E%3Ccircle cx='28' cy='32' r='11' fill='%233f7a4a' stroke='%23b6e36a' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="dark.css?v=2">
+<link rel="stylesheet" href="dark.css?v=3">
 </head>
 <body>
 
@@ -61,7 +61,9 @@
     <button class="x" type="button" data-close aria-label="Zavřít">×</button>
     <h2 id="shopT">Obchod <span class="coins" id="shopCoinsW"><i class="coin"></i><b id="shopCoins">0</b></span></h2>
     <p class="note" id="shopMsg"></p>
+    <div class="tabs" role="tablist"><button type="button" class="tab on" data-tab="skins" role="tab">Skiny</button><button type="button" class="tab" data-tab="ups" role="tab">Vylepšení</button></div>
     <div class="shopgrid" id="shopGrid"></div>
+    <div class="uplist" id="upList" hidden></div>
   </div>
 </div>
 
@@ -115,9 +117,10 @@
   <div class="touch" id="touch" hidden>
     <div class="zone l" id="zoneL"><div class="stick" id="stickL"><i></i></div></div>
     <div class="zone r" id="zoneR"><div class="stick" id="stickR"><i></i></div></div>
-    <div class="tbtns"><button type="button" id="tbR" aria-label="Přebít">R</button><button type="button" id="tbF" aria-label="Svítilna">SV</button><button type="button" id="tbW" aria-label="Další zbraň">ZB</button></div>
+    <div class="tbtns"><button type="button" id="tbR" aria-label="Přebít">R</button><button type="button" id="tbF" aria-label="Svítilna">SV</button><button type="button" id="tbW" aria-label="Další zbraň">ZB</button><button type="button" id="tbFs" aria-label="Celá obrazovka">FS</button></div>
+    <button type="button" class="shootbtn" id="tbS" aria-label="Střílet"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="24" r="4" fill="currentColor"/><path d="M24 3v10M24 35v10M3 24h10M35 24h10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
   </div>
-  <div class="overlay" id="rotate" hidden><div><b>Otoč telefon na šířku</b><p>Ve hře se lépe míří a víc vidíš.</p></div></div>
+  <div class="overlay" id="rotate" hidden><div><b>Otoč telefon na šířku</b><p>Ve hře se lépe míří a víc vidíš.</p><button type="button" class="btn" id="rotFs">Celá obrazovka na šířku</button></div></div>
   <div class="overlay" id="conn" hidden><div><b id="connMsg">Spojení se přerušilo…</b></div></div>
   <div class="overlay" id="pause" hidden><div class="pbox"><h2>Pozastaveno</h2><p class="hint" id="pHint"></p><button class="big primary" id="pResume" type="button"><b>Pokračovat</b></button><button class="big" id="pLeave" type="button"><b>Odejít do menu</b><small id="pLeaveS"></small></button></div></div>
   <div class="overlay" id="result" hidden><div class="rbox"><h2 id="rTitle">Konec hry</h2><p id="rSub"></p><table class="rank" id="rRank"></table><div class="rcoins" id="rCoins"></div><p class="hint" id="rWait"></p><button class="big primary" id="rAgain" type="button"><b>Odveta</b></button><button class="big" id="rMenu" type="button"><b>Do menu</b></button></div></div>
@@ -125,6 +128,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <script src="config.js?v=1"></script>
-<script type="module" src="dark.js?v=1"></script>
+<script type="module" src="dark.js?v=2"></script>
 </body>
 </html>

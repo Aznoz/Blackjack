@@ -1,6 +1,6 @@
 // TMA – boti. Vidí a slyší jen to, co smí vidět a slyšet hráč (canSee, ozvěny výstřelů); cesty hledají po dlaždicích (BFS). Tři úrovně: Nováček, Lovec, Stín.
-import * as K from './shared.js';
-import { canSee } from './sim.js';
+import * as K from './shared.js?v=2';
+import { canSee } from './sim.js?v=2';
 const { TILE, MW, MH } = K;
 const LV = [
   { react: 22, err: 0.26, turn: 0.055, mem: 50, hear: 0.1, items: 0.25, strafe: 0 },
@@ -62,24 +62,31 @@ export class Bot {
     // rozhodnutí o cíli cesty
     if (!tgt && t >= this.decideAt) {
       this.decideAt = t + 20;
-      const needHp = me.hp < 45 && L.items > 0.5;
+      const needHp = me.hp < me.hpMax * 0.45 && L.items > 0.5;
       let g = null;
-      if (needHp) { let bd = 1e9; s.map.picks.forEach((d, k) => { if (d.k === 'hp' && s.pick[k].on) { const dd = Math.hypot(d.x - me.x, d.y - me.y); if (dd < bd) { bd = dd; g = d; } } }); }
+      if (needHp) { let bd = 1e9; s.items.forEach((d, k) => { if (d.k === 0 && s.pick[k].on && ((d.own >> this.idx) & 1)) { const dd = Math.hypot(d.x - me.x, d.y - me.y); if (dd < bd) { bd = dd; g = d; } } }); }
       if (!g && this.lastSeen && t - this.lastSeen.t < L.mem) g = this.lastSeen;
-      if (!g && this.rnd() < L.items * 0.5) { let bd = 1e9; s.map.picks.forEach((d, k) => { if (!s.pick[k].on || d.k === 'hp') return; const wi = d.k === 'smg' ? 1 : d.k === 'shotgun' ? 2 : 3; if ((me.have >> wi) & 1 && me.res[wi] > 20) return; const dd = Math.hypot(d.x - me.x, d.y - me.y); if (dd < bd) { bd = dd; g = d; } }); }
+      if (!g && this.rnd() < L.items * 0.5) { let bd = 1e9; s.items.forEach((d, k) => { if (!s.pick[k].on || d.k === 0 || !((d.own >> this.idx) & 1)) return; const wi = d.k; if ((me.have >> wi) & 1 && me.res[wi] > 20) return; const dd = Math.hypot(d.x - me.x, d.y - me.y); if (dd < bd) { bd = dd; g = d; } }); }
       if (g) this.setGoal(s, g.x, g.y); else if (!this.goal) this.wander(s);
     }
-    // zbraň
-    const usable = (w) => ((me.have >> w) & 1) && (me.mag[w] > 0 || me.res[w] !== 0);
-    let w = 0;
-    if (tgt) { if (td < 240 && usable(2)) w = 2; else if (td > 650 && usable(3)) w = 3; else if (usable(1)) w = 1; else if (usable(3)) w = 3; else if (usable(2)) w = 2; }
-    else w = usable(3) ? 3 : usable(1) ? 1 : usable(2) ? 2 : 0;
+    // zbraň: vybere tu, která se na dané vzdálenost nejvíc vyplatí (poškození za sekundu × šance trefit)
+    let w = 0, best = -1, curSc = -1;
+    const dd = tgt ? td : 400;
+    for (let i = 0; i < K.NW; i++) {
+      if (!((me.have >> i) & 1) || (me.mag[i] === 0 && me.res[i] === 0)) continue; const Wi = K.WEAPONS[i];
+      if (tgt && dd > Wi.range) continue;
+      let sc = Wi.dmg * Wi.pel * (K.TPS / Math.max(Wi.rof, Wi.auto ? 1 : 12)) * K.clamp(1 - (Wi.spread * dd) / 30, 0.08, 1);
+      if (me.mag[i] === 0) sc *= 0.3; if (!tgt) sc = Wi.range + Wi.dmg;   // bez cíle: dosah a síla
+      if (i === me.w) curSc = sc;
+      if (sc > best) { best = sc; w = i; }
+    }
+    if (curSc >= 0 && curSc * 1.3 >= best) w = me.w;   // kvůli přepínání se neztrácí čas
     cmd.w = w;
     const W = K.WEAPONS[me.w];
     let wantA = null, mv = null;
     if (tgt) {
       wantA = Math.atan2(tgt.y - me.y, tgt.x - me.x);
-      const range = me.w === 2 ? 170 : me.w === 1 ? 300 : me.w === 3 ? 520 : 330;
+      const range = K.clamp(K.WEAPONS[me.w].range * 0.5, 160, 560);
       if (td > range + 70) { if (!this.goal || this.goal[0] !== Math.floor(tgt.x / TILE) || this.goal[1] !== Math.floor(tgt.y / TILE)) this.setGoal(s, tgt.x, tgt.y); mv = this.follow(s, me, t); }
       else {
         if (L.strafe) { if (t > this.sideAt) { this.side = this.rnd() < 0.5 ? -1 : 1; this.sideAt = t + 25 + Math.floor(this.rnd() * 40); } const px = -Math.sin(wantA) * this.side, py = Math.cos(wantA) * this.side; mv = [Math.abs(px) > 0.35 ? Math.sign(px) : 0, Math.abs(py) > 0.35 ? Math.sign(py) : 0]; }

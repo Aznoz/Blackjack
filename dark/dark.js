@@ -1,9 +1,9 @@
 // TMA – top-down střílečka ve tmě pro 2 až 4 hráče (zbytek doplní boti). Server řídí celou hru (sim.js, 30 tiků/s) a každému hráči posílá jen to, co ve tmě vidí.
 // Online: rychlá hra, kód místnosti, nebo proti botům. Coiny, statistiky a koupené skiny jsou v účtu. WebSocket obsluhuje hlavní server na cestě /dark. Účty dodává init().
 import crypto from 'node:crypto';
-import * as K from './shared.js';
-import * as S from './sim.js';
-import { Bot } from './bot.js';
+import * as K from './shared.js?v=2';
+import * as S from './sim.js?v=2';
+import { Bot } from './bot.js?v=2';
 
 const SC = Number(process.env.DARK_SCALE) > 0 ? Number(process.env.DARK_SCALE) : 1;   // jen pro testy
 const AUTO_START_MS = Number(process.env.DARK_AUTO_MS) || 12_000;                      // rychlá hra: po téhle době začne, chybějící hráče doplní boti
@@ -24,21 +24,29 @@ export function darkOf(acc) {
   for (const k of ['wins', 'games', 'kills', 'deaths']) t[k] = Math.max(0, Math.min(1e7, Math.floor(Number(t[k]) || 0)));
   t.coins = Number.isFinite(t.coins) ? Math.max(0, Math.min(1e9, Math.floor(t.coins))) : START_COINS;
   const own = new Set(); if (Array.isArray(t.own)) for (const k of t.own) { const s = typeof k === 'string' ? K.skinOf(k) : null; if (s && s.price > 0) own.add(s.id); }
-  t.own = [...own]; t.eq = K.cleanEq(t.eq, own);
+  t.own = [...own]; t.eq = K.cleanEq(t.eq, own); t.up = K.cleanUp(t.up);
   return t;
 }
 function profileOf(acc, linked) {
   const t = darkOf(acc);
-  return { account: true, linked: !!linked, name: acc.name, avatar: acc.avatar, dark: { wins: t.wins, games: t.games, kills: t.kills, deaths: t.deaths, coins: t.coins, own: t.own, eq: t.eq }, coinRules: K.COINS };
+  return { account: true, linked: !!linked, name: acc.name, avatar: acc.avatar, dark: { wins: t.wins, games: t.games, kills: t.kills, deaths: t.deaths, coins: t.coins, own: t.own, eq: t.eq, up: t.up }, coinRules: K.COINS };
 }
 function identify(msg) {
   if (!deps || !msg || typeof msg.token !== 'string' || !deps.TOKEN_RE.test(msg.token)) return null;
   try { return deps.resolveAccount({ token: msg.token, session: typeof msg.session === 'string' ? msg.session : undefined, name: msg.name }); } catch { return null; }
 }
-/** HTTP: me (profil pro menu), buy (koupě skinu), equip (nasazení skinu). */
+/** HTTP: me (profil pro menu), buy (koupě skinu), equip (nasazení skinu), upgrade (vylepšení rychlosti, světla, životů a zbraní). */
 export function api(action, body) {
   body = body || {};
   if (action === 'me') { const ident = identify(body); return { status: 200, json: ident ? profileOf(ident.acc, ident.linked) : { account: false } }; }
+  if (action === 'upgrade') {
+    const ident = identify(body); if (!ident) return { status: 401, json: { error: 'Do obchodu se musíš přihlásit.' } };
+    const t = darkOf(ident.acc); const i = K.upIdx(String(body.id ?? ''));
+    if (i < 0) return { status: 400, json: { error: 'Neznámé vylepšení.' } };
+    if (t.up[i] >= K.UP_MAX) return { status: 409, json: { error: 'Tohle vylepšení už je na maximu.' } };
+    const cost = K.upCost(t.up[i] + 1); if (t.coins < cost) return { status: 402, json: { error: `Chybí ti ${cost - t.coins} coinů.` } };
+    t.coins -= cost; t.up[i]++; dirty(); return { status: 200, json: profileOf(ident.acc, ident.linked) };
+  }
   if (action === 'buy' || action === 'equip') {
     const ident = identify(body); if (!ident) return { status: 401, json: { error: 'Do obchodu se musíš přihlásit.' } };
     const t = darkOf(ident.acc); const sk = K.skinOf(String(body.id ?? ''));
@@ -60,7 +68,7 @@ const humans = (room) => room.players.filter((p) => !p.bot);
 const live = (room) => room.players.filter((p) => p.connected && !p.bot && !p.left);
 const cleanSettings = (m) => ({ slots: K.clamp(Math.floor(Number(m.slots)) || 4, 2, 4), level: K.clamp(Math.floor(Number(m.level)) || 2, 1, 3), goal: K.GOALS.includes(Number(m.goal)) ? Number(m.goal) : 15 });
 
-function playerView(p) { const t = p.acc ? darkOf(p.acc) : null; return { name: p.name, avatar: p.acc ? p.acc.avatar : null, bot: p.bot || 0, connected: p.connected, skin: p.skin || (t ? t.eq : K.DEFAULT_SKIN), left: !!p.left, wins: t ? t.wins : 0, games: t ? t.games : 0 }; }
+function playerView(p) { const t = p.acc ? darkOf(p.acc) : null; return { name: p.name, avatar: p.acc ? p.acc.avatar : null, bot: p.bot || 0, connected: p.connected, skin: p.skin || (t ? t.eq : K.DEFAULT_SKIN), up: p.up || [0, 0, 0, 0], left: !!p.left, wins: t ? t.wins : 0, games: t ? t.games : 0 }; }
 function view(room, pid) {
   return {
     t: 'state', code: room.code, phase: room.phase, you: room.players.findIndex((p) => p.id === pid), host: room.players.findIndex((p) => p.id === room.host), quick: !!room.quick, solo: !!room.solo,
@@ -80,8 +88,9 @@ function startMatch(room) {
     if (!sk || used.has(sk)) { const free = K.SKINS.filter((s) => !used.has(s.id)); sk = free[crypto.randomInt(free.length)].id; }
     used.add(sk); p.skin = sk; p.q = []; p.last = null; p.ack = 0;
   }
+  for (const p of room.players) p.up = p.bot ? new Array(4).fill(K.BOT_UP[p.bot - 1]) : p.acc ? darkOf(p.acc).up.slice() : [0, 0, 0, 0];   // vylepšení z účtu (boti podle obtížnosti)
   room.seed = crypto.randomInt(1, 2 ** 31);
-  room.sim = S.newSim({ seed: room.seed, n: room.players.length, goal: room.set.goal });
+  room.sim = S.newSim({ seed: room.seed, n: room.players.length, goal: room.set.goal, ups: room.players.map((p) => p.up) });
   room.bots = room.players.map((p, i) => (p.bot ? new Bot(p.bot - 1, i, crypto.randomInt(1, 2 ** 31)) : null));
   room.result = null; room.rematch = new Set(); room.matchId = (room.matchId || 0) + 1; room.autoAt = null; room.phase = 'play'; room.nextAt = now(); room.tn = 0;
   publish(room); sendTick(room, true);

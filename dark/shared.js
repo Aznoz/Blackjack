@@ -1,7 +1,7 @@
 // TMA – sdílené konstanty, zbraně, skiny a generátor map (stejný soubor používá server, boti i prohlížeč).
 export const TPS = 30, TILE = 40, MW = 48, MH = 32, WW = MW * TILE, WH = MH * TILE;
 export const PR = 13, SPEED = 5.2, HP_MAX = 100;
-export const CONE_HALF = 0.52, CONE_RANGE = 560, AMBIENT = 70, GLOW_RANGE = 780, FLASH_RANGE = 950, HEAR_RANGE = 1150, FLASH_T = 8;
+export const CONE_HALF = 0.30, CONE_RANGE = 420, AMBIENT = 70, GLOW_RANGE = 780, FLASH_RANGE = 950, HEAR_RANGE = 1150, FLASH_T = 8;
 export const COUNT_T = 90, RESPAWN_T = 75, INV_T = 45, MATCH_T = 300 * TPS;
 export const GOALS = [10, 15, 25];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -12,9 +12,40 @@ export const WEAPONS = [
   { id: 'smg', n: 'Samopal', dmg: 9, rof: 3, mag: 30, res: 60, spread: 0.09, pel: 1, range: 620, auto: true, rl: 50 },
   { id: 'shotgun', n: 'Brokovnice', dmg: 9, rof: 24, mag: 6, res: 18, spread: 0.2, pel: 7, range: 380, auto: false, rl: 66 },
   { id: 'rifle', n: 'Puška', dmg: 55, rof: 26, mag: 5, res: 15, spread: 0.006, pel: 1, range: 1200, auto: false, rl: 58 },
+  { id: 'revolver', n: 'Revolver', dmg: 42, rof: 19, mag: 6, res: 24, spread: 0.015, pel: 1, range: 820, auto: false, rl: 58 },
+  { id: 'assault', n: 'Útočná puška', dmg: 14, rof: 4, mag: 30, res: 90, spread: 0.05, pel: 1, range: 900, auto: true, rl: 56 },
+  { id: 'double', n: 'Dvouhlavňovka', dmg: 11, rof: 32, mag: 2, res: 14, spread: 0.24, pel: 8, range: 340, auto: false, rl: 70 },
+  { id: 'sniper', n: 'Odstřelovačka', dmg: 90, rof: 48, mag: 4, res: 12, spread: 0.002, pel: 1, range: 1500, auto: false, rl: 84 },
+  { id: 'minigun', n: 'Minigun', dmg: 7, rof: 2, mag: 120, res: 240, spread: 0.12, pel: 1, range: 680, auto: true, rl: 150 },
+  { id: 'flame', n: 'Plamenomet', dmg: 5, rof: 1, mag: 100, res: 200, spread: 0.22, pel: 1, range: 230, auto: true, rl: 110 },
 ];
-export const PICK_KINDS = ['hp', 'smg', 'shotgun', 'rifle', 'hp', 'smg'];   // šest párů (symetricky na mapě)
-export const PICK_RESPAWN = 20 * TPS;
+export const NW = WEAPONS.length;   // 10 zbraní; pistole (0) je vždy u sebe, ostatních 9 se sbírá na mapě
+export const NPICK = NW - 1;
+export const PICK_PAIRS = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];   // páry předmětů na mapě (symetricky): 0 = lékárnička, 1–9 = zbraň podle čísla
+// ---------------------------------------------------------------- vylepšení (obchod): každé 0 až 10 úrovní
+export const UP_MAX = 10;
+export const UPS = [
+  { id: 'spd', n: 'Rychlost', d: 'Běháš rychleji.' },
+  { id: 'cone', n: 'Rozsah světla', d: 'Delší a širší kužel svítilny i větší okolí kolem tebe.' },
+  { id: 'hp', n: 'Životy', d: 'Vydržíš víc zásahů.' },
+  { id: 'wpn', n: 'Zbraně na mapě', d: 'Odemyká další druhy zbraní a zkracuje jejich obnovu. Vidíš je jen ty (kromě těch, které má odemčené i soupeř).' },
+];
+export const upCost = (n) => 25 + 25 * n;   // cena za dosažení úrovně n (1 až 10)
+export const speedOf = (l) => 5.0 + 0.14 * l;
+export const hpOf = (l) => 100 + 12 * l;
+export const coneOf = (l) => ({ half: 0.3 + 0.022 * l, range: 420 + 34 * l, amb: 70 + 2 * l });
+export const poolSize = (l) => 3 + Math.round((l * 6) / 10);   // kolik druhů zbraní (1..9) hráč na mapě vidí
+export const respawnOf = (l) => (20 - l) * TPS;
+export const BOT_UP = [0, 2, 5];   // vylepšení botů podle obtížnosti
+export function upInfo(id, l) {
+  if (id === 'spd') return `${Math.round((speedOf(l) / speedOf(0)) * 100)} % rychlosti`;
+  if (id === 'cone') { const c = coneOf(l); return `dosah ${c.range}, úhel ${Math.round(c.half * 2 * 57.3)}°`; }
+  if (id === 'hp') return `${hpOf(l)} zdraví`;
+  return `${poolSize(l)} druhů zbraní, obnova ${Math.round(respawnOf(l) / TPS)} s`;
+}
+export const upGain = (id, l) => (id === 'wpn' && l > 0 && poolSize(l) > poolSize(l - 1) ? `Odemkne: ${WEAPONS[poolSize(l)].n}` : id === 'wpn' ? 'Zbraně se na mapě obnovují rychleji' : '');
+export function cleanUp(u) { const o = [0, 0, 0, 0]; if (Array.isArray(u)) for (let i = 0; i < 4; i++) { const v = Math.floor(Number(u[i])); o[i] = Number.isFinite(v) ? clamp(v, 0, UP_MAX) : 0; } return o; }   // [spd, cone, hp, wpn]
+export const upIdx = (id) => UPS.findIndex((u) => u.id === id);
 
 export const SKINS = [
   { id: 'd0', n: 'Zelený oddíl', price: 0, c: ['#3f7a4a', '#b6e36a', '#fff2c4'] },
@@ -66,18 +97,23 @@ export function genMap(seed) {
     let walls = 0; for (let i = 0; i < g.length; i++) { if (!g[i] && !seen[i]) g[i] = 1; walls += g[i]; }
     const f = walls / g.length; if (f < 0.1 || f > 0.3) continue;
     const picks = []; const taken = [];
-    for (let tries = 0; tries < 800 && picks.length < PICK_KINDS.length * 2; tries++) {
+    for (let tries = 0; tries < 4000 && picks.length < PICK_PAIRS.length * 2; tries++) {
       const x = 5 + Math.floor(r() * 19), y = 3 + Math.floor(r() * 26); const mx = MW - 1 - x, my = MH - 1 - y;
       if (g[y * MW + x] || g[my * MW + mx]) continue;
-      if (SPAWN_T.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 5) || taken.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < 7 || Math.hypot(tx - mx, ty - my) < 7)) continue;
-      const k = PICK_KINDS[picks.length / 2]; taken.push([x, y], [mx, my]);
+      if (SPAWN_T.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 5) || taken.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < 5 || Math.hypot(tx - mx, ty - my) < 5)) continue;
+      const k = PICK_PAIRS[picks.length / 2]; taken.push([x, y], [mx, my]);
       picks.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, k }, { x: (mx + 0.5) * TILE, y: (my + 0.5) * TILE, k });
     }
-    if (picks.length < PICK_KINDS.length * 2) continue;
+    if (picks.length < PICK_PAIRS.length * 2) continue;
     m = { g, spawns: SPAWN_T.map(([x, y]) => [(x + 0.5) * TILE, (y + 0.5) * TILE]), picks, theme: seed % 3 };
   }
-  if (!m) { const g = new Uint8Array(MW * MH); for (let x = 0; x < MW; x++) for (let y = 0; y < MH; y++) if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) g[y * MW + x] = 1; m = { g, spawns: SPAWN_T.map(([x, y]) => [(x + 0.5) * TILE, (y + 0.5) * TILE]), picks: [{ x: 600, y: 400, k: 'hp' }, { x: 1320, y: 880, k: 'hp' }], theme: 0 }; }
+  if (!m) { const g = new Uint8Array(MW * MH); for (let x = 0; x < MW; x++) for (let y = 0; y < MH; y++) if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) g[y * MW + x] = 1; m = { g, spawns: SPAWN_T.map(([x, y]) => [(x + 0.5) * TILE, (y + 0.5) * TILE]), picks: [{ x: 600, y: 400, k: 0 }, { x: 1320, y: 880, k: 0 }], theme: 0 }; }
   if (cache.size > 20) cache.clear(); cache.set(seed, m); return m;
+}
+/** Předměty na mapě pro dané hráče: lékárničky vidí všichni, zbraň jen ti, kdo ji mají odemčenou (own = maska hráčů). wl = úrovně vylepšení „zbraně na mapě“ po hráčích. */
+export function buildItems(m, wl) {
+  const all = (1 << wl.length) - 1;
+  return m.picks.map((p) => { let own = 0; if (p.k === 0) own = all; else wl.forEach((l, i) => { if (poolSize(l) >= p.k) own |= 1 << i; }); return { x: p.x, y: p.y, k: p.k, own }; });
 }
 export function hitsWall(m, x, y, r) {
   const x0 = Math.floor((x - r) / TILE), x1 = Math.floor((x + r) / TILE), y0 = Math.floor((y - r) / TILE), y1 = Math.floor((y + r) / TILE);
@@ -89,9 +125,9 @@ export function hitsWall(m, x, y, r) {
   return false;
 }
 /** Pohyb hráče (společný pro server i predikci v prohlížeči). */
-export function moveP(m, p, mx, my) {
+export function moveP(m, p, mx, my, spd = SPEED) {
   const l = Math.hypot(mx, my); if (!l) return;
-  const vx = (mx / l) * SPEED, vy = (my / l) * SPEED;
+  const vx = (mx / l) * spd, vy = (my / l) * spd;
   if (!hitsWall(m, p.x + vx, p.y, PR)) p.x += vx;
   if (!hitsWall(m, p.x, p.y + vy, PR)) p.y += vy;
 }

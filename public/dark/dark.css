@@ -91,3 +91,16 @@ input { width:100%; min-height:44px; padding:8px 12px; background:rgba(8,12,16,.
 
 #mm { position:absolute; left:max(14px, env(safe-area-inset-left)); top:calc(max(8px, env(safe-area-inset-top)) + 40px); width:158px; opacity:.9; border:1px solid #28343d; border-radius:3px; }
 @media (max-height:520px) { #mm { width:104px } .sc { min-width:54px } }
+
+/* obchod: záložky a vylepšení */
+.tabs { display:flex; gap:6px; margin:6px 0 10px; } .tab { flex:1; min-height:40px; background:#0f171c; border:1px solid #243038; border-radius:4px; color:var(--mut); font-size:14px; } .tab.on { border-color:var(--amb); color:var(--amb); }
+.uplist { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; }
+.up { display:grid; gap:6px; padding:12px; background:#0f171c; border:1px solid #243038; border-radius:4px; } .up b { font-size:14px; } .up p { margin:0; font-size:12px; color:var(--mut); }
+.pips { display:grid; grid-template-columns:repeat(10, 1fr); gap:3px; } .pips i { height:8px; background:#1b262d; border-radius:1px; } .pips i.on { background:var(--amb); }
+.up .val { font-size:12px; } .up .gain { font-size:12px; color:var(--ok); min-height:15px; }
+.up .btn { width:100%; min-height:40px; background:#16222a; border:1px solid #2c3a44; border-radius:4px; font-size:13px; } .up .btn:disabled { opacity:.5; cursor:default; }
+/* mobil: tlačítko střelby */
+.shootbtn { position:absolute; right:max(92px, calc(env(safe-area-inset-right) + 80px)); bottom:max(22px, env(safe-area-inset-bottom)); width:88px; height:88px; border-radius:50%; background:rgba(190,40,40,.38); border:3px solid rgba(255,120,110,.7); color:#ffd9d4; display:grid; place-items:center; pointer-events:auto; touch-action:none; padding:0; }
+.shootbtn.down { background:rgba(255,90,80,.6); }
+#rotate .btn { margin-top:10px; min-height:44px; padding:0 18px; background:#16222a; border:1px solid var(--amb); border-radius:4px; color:var(--amb); font-size:15px; }
+.wslots span { width:22px; }
