@@ -33,7 +33,7 @@ function profileOf(acc, linked) {
 }
 function identify(msg) {
   if (!deps || !msg || typeof msg.token !== 'string' || !deps.TOKEN_RE.test(msg.token)) return null;
-  try { return deps.resolveAccount({ token: msg.token, session: typeof msg.session === 'string' ? msg.session : undefined, name: msg.name }); } catch { return null; }
+  try { return deps.resolveAccount({ token: msg.token, session: typeof msg.session === 'string' ? msg.session : undefined }); } catch { return null; }
 }
 const validHue = (h) => (Number.isFinite(Number(h)) && h !== null && h !== '' ? ((Math.floor(Number(h)) % 360) + 360) % 360 : null);
 
@@ -103,7 +103,7 @@ function broadcastInfo(room) { const m = JSON.stringify(roomInfo(room)); for (co
 function addPlayer(room, ws, msg) {
   const ident = identify(msg);
   if (ident && room.players.some((p) => p.acc === ident.acc)) return { err: 'Tenhle účet už v místnosti hraje.' };
-  const base = ident && ident.linked ? ident.acc.name : (String(msg.name ?? '').trim() ? msg.name : ident ? ident.acc.name : msg.name);
+  const base = ident ? ident.acc.name : 'Hráč';   // jméno vždy z účtu (Google), hráč si ho nezadává
   let n = cleanName(base); let k = 2;
   while (room.players.some((p) => p.name === n)) n = `${cleanName(base).slice(0, 11)} ${k++}`;
   const pl = { id: 'p' + room.nextId++, name: n, token: crypto.randomBytes(12).toString('hex'), ws, connected: true, acc: ident ? ident.acc : null, owner: null, cs: S.newClient(), dropAt: 0, leftAt: 0 };
