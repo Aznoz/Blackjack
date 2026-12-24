@@ -235,7 +235,7 @@ function onSnap(m) {
     seen.add(id); let s = G.sn.get(id);
     if (!s || s.lf !== lf) { s = { id, lf, skin: sk, x: [], y: [], t0: 0, tl: 0, hx, hy, ang: ha, om: 0, fl, m: mass, dm: mass, ts: now, tk: m.tk, dx: hx, dy: hy, init: false, SX: new Float32Array(900), SY: new Float32Array(900), n: 0, r: 10 }; G.sn.set(id, s); if (!body) { s.x.push(hx); s.y.push(hy); } }
     if (body) setBody(s, K.decodeBody(body)); else if (s.x.length) { const px = s.x[s.x.length - 1], py = s.y[s.y.length - 1]; s.x.push(hx); s.y.push(hy); s.tl += Math.hypot(hx - px, hy - py); }
-    const dtk = m.tk - s.tk; if (dtk > 0 && s.tk) { const w = K.angDiff(s.ang, ha) / (dtk / K.TPS); s.om = lerp(s.om, clamp(w, -K.turnRate(mass) * 1.2, K.turnRate(mass) * 1.2), 0.6); }
+    const dtk = m.tk - s.tk; if (dtk > 0 && s.tk) { const w = K.angDiff(s.ang, ha) / (dtk / K.TPS); s.om = lerp(s.om, clamp(w, -K.turnRate(mass) * 1.2, K.turnRate(mass) * 1.2), 0.4); }
     s.hx = hx; s.hy = hy; s.ang = ha; s.fl = fl; s.m = mass; s.ts = now; s.tk = m.tk; s.skin = sk; trim(s);
   }
   for (const [id, s] of G.sn) if (!seen.has(id)) { if (s.n > 1) G.ghosts.push({ SX: s.SX.slice(0, s.n), SY: s.SY.slice(0, s.n), n: s.n, r: s.r, skin: s.skin, t0: now }); G.sn.delete(id); }
@@ -310,13 +310,16 @@ function aimAt(H, t) { let a = H[0]; for (let i = 0; i < H.length; i++) { if (H[
 function updateSnakes(dt, now) {
   const online = G.mode === 'online', lead = online ? clamp((G.rtt || 0.08) + 0.017, 0.03, 0.28) : 0, H = G.aimH;
   for (const s of G.sn.values()) {
-    const own = s.id === G.you, age = Math.min((now - s.ts) / 1000, 0.25); let a = s.ang, px = s.hx, py = s.hy, k = 0, spd = K.SPEED * ((s.fl & 1) ? K.BOOST_MUL : 1);
+    const own = s.id === G.you, age = Math.min((now - s.ts) / 1000, 0.25); let a = s.ang, px = s.hx, py = s.hy, k = 0; const spt = K.SPEED * ((s.fl & 1) ? K.BOOST_MUL : 1); if (s.vs === undefined) s.vs = spt; s.vs += (spt - s.vs) * (1 - Math.exp(-dt / 0.1)); let spd = own ? spt : s.vs;
     if (own && H.length) {
       const Lw = lead + age; k = Math.min(Math.ceil(Lw * 60), 40); if (k > 0) { const ds = Lw / k, w = K.turnRate(s.m) * ds, t0 = now - Lw * 1000;
         for (let i = 0; i < k; i++) { const A = aimAt(H, t0 + (i + 0.5) * ds * 1000); a += clamp(K.angDiff(a, A[1]), -w, w); const v = K.SPEED * (A[2] && s.m > K.BOOST_MIN ? K.BOOST_MUL : 1) * ds; px += Math.cos(a) * v; py += Math.sin(a) * v; EX[i] = px; EY[i] = py; spd = v / ds; } }
-    } else if (age > 0.001) { k = Math.min(Math.ceil(age * K.TPS), 8); const ds = age / k; for (let i = 0; i < k; i++) { a += s.om * ds; px += Math.cos(a) * spd * ds; py += Math.sin(a) * spd * ds; EX[i] = px; EY[i] = py; } }
+    } else {
+      // cizí hadi se dopočítají do stejného okamžiku jako moje hlava (jinak by byli o dobu odezvy pozadu a kolize by na obrazovce vypadaly jinak než na serveru)
+      const Lw = lead + age; if (Lw > 0.001) { k = Math.min(Math.ceil(Lw * K.TPS), 20); const ds = Lw / k, om = clamp(s.om, -1.1 / Lw, 1.1 / Lw); for (let i = 0; i < k; i++) { a += om * ds; px += Math.cos(a) * spd * ds; py += Math.sin(a) * spd * ds; EX[i] = px; EY[i] = py; } }
+    }
     // zobrazená hlava dohání předpověď (lehké vyhlazení), celé tělo se posune stejně
-    const tau = own ? 0.03 : 0.05, tx = px + Math.cos(a) * spd * tau, ty = py + Math.sin(a) * spd * tau;
+    const tau = own ? 0.03 : (online ? 0.07 : 0.05), tx = px + Math.cos(a) * spd * tau, ty = py + Math.sin(a) * spd * tau;
     if (!s.init || Math.hypot(tx - s.dx, ty - s.dy) > 400) { s.dx = tx; s.dy = ty; s.init = true; } else { const kk = 1 - Math.exp(-dt / tau); s.dx += (tx - s.dx) * kk; s.dy += (ty - s.dy) * kk; }
     const ox = s.dx - px, oy = s.dy - py; s.dm = lerp(s.dm, s.m, 1 - Math.exp(-dt / 0.12));
     // vrcholy: hlava, předpověď zpět, stopa od nejnovějšího bodu
