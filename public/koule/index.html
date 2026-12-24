@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Žravé koule</title>
+<meta name="theme-color" content="#071a22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23071a22'/%3E%3Ccircle cx='28' cy='34' r='20' fill='%2335c98a'/%3E%3Ccircle cx='46' cy='20' r='9' fill='%23ff8a4a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="koule.css?v=1">
+</head>
+<body>
+
+<main id="menu" class="screen">
+  <canvas id="mbg" aria-hidden="true"></canvas>
+  <div class="mscroll">
+    <header class="top">
+      <a class="chip" id="back" href="../">← Herna</a>
+      <span class="right">
+        <button class="chip ico" id="fsBtn" type="button" aria-label="Celá obrazovka" hidden></button>
+        <button class="chip ico" id="muteBtn" type="button" aria-label="Zvuky"></button>
+      </span>
+    </header>
+    <h1 class="logo"><span>Žravé</span><span>koule</span></h1>
+    <p class="sub" id="who">Zjišťuju, kdo jsi…</p>
+    <section class="picker">
+      <h2>Vyber si schopnost</h2>
+      <div class="traits" id="traits"></div>
+      <div class="tdesc" id="tdesc"></div>
+    </section>
+    <div class="col">
+      <div class="btns">
+        <button class="big primary" id="bOnline" type="button"><b>Hrát online</b><small>Aréna s dalšími hráči, zbytek doplní boti</small></button>
+        <div class="lvl" id="lvl" role="group" aria-label="Obtížnost botů"><button type="button" data-l="1">Nováček</button><button type="button" data-l="2" class="on">Lovec</button><button type="button" data-l="3">Stín</button></div>
+        <button class="big" id="bSolo" type="button"><b>Sólo proti botům</b><small>Hra jen pro tebe, bez internetu a bez čekání</small></button>
+        <button class="big" id="bPriv" type="button"><b>Soukromá aréna</b><small>Založ si vlastní a pošli kamarádům kód</small></button>
+        <form class="join" id="joinForm"><input id="code" maxlength="4" placeholder="KÓD" autocomplete="off" autocapitalize="characters" aria-label="Kód arény"><button class="big mini" type="submit"><b>Připojit</b></button></form>
+        <button class="big sm" id="bHow" type="button"><b>Jak hrát</b><small>Ovládání a pravidla</small></button>
+      </div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+</main>
+
+<main id="game" class="screen" hidden>
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div class="tl"><button class="pbtn" id="menuBtn" type="button" aria-label="Menu"></button><div class="mass"><small>Hmota</small><b id="massNum">0</b></div></div>
+    <div class="lb" id="lb"></div>
+    <div class="feed" id="feed"></div>
+    <canvas id="mm" width="120" height="120"></canvas>
+    <div class="code" id="codeChip" hidden></div>
+    <div class="abil" id="abil"><canvas id="abIc" width="64" height="64"></canvas><i id="abRing"></i><span id="abKey">Q</span></div>
+  </div>
+  <div class="touch" id="touch" hidden>
+    <div class="zone" id="zoneL"><div class="stick" id="stickL"><i></i></div></div>
+    <div class="tbtns">
+      <button type="button" id="tbA" class="a" aria-label="Schopnost"></button>
+      <button type="button" id="tbE" aria-label="Vystřelit hmotu">VÝSTŘEL</button>
+      <button type="button" id="tbS" class="s" aria-label="Rozdělit">DĚLENÍ</button>
+      <button type="button" id="tbFs" aria-label="Celá obrazovka">FS</button>
+    </div>
+  </div>
+  <div class="overlay" id="dead" hidden><div class="box">
+    <h2>Byl jsi sežrán</h2><p id="deadInfo"></p>
+    <div class="traits sm" id="traits2"></div>
+    <div class="btns2"><button class="big primary mini" id="bAgain" type="button"><b>Znovu</b></button><button class="big mini" id="bToMenu" type="button"><b>Menu</b></button></div>
+  </div></div>
+  <div class="overlay" id="pause" hidden><div class="box"><h2>Pauza</h2><p id="pauseInfo"></p><div class="btns2"><button class="big primary mini" id="bResume" type="button"><b>Pokračovat</b></button><button class="big mini" id="bLeave" type="button"><b>Odejít</b></button></div></div></div>
+  <div class="overlay" id="conn" hidden><div class="box"><h2 id="connMsg">Spojení se přerušilo…</h2><div class="btns2"><button class="big mini" id="bConnMenu" type="button"><b>Menu</b></button></div></div></div>
+  <div class="overlay" id="rotate" hidden><div class="box"><h2>Otoč telefon na šířku</h2><p>Ve hře je tak vidět mnohem víc.</p><button type="button" class="big mini" id="rotFs"><b>Celá obrazovka na šířku</b></button></div></div>
+</main>
+
+<div class="modal" id="howModal" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="howT">
+    <button class="x" type="button" data-close aria-label="Zavřít">×</button>
+    <h2 id="howT">Jak hrát</h2>
+    <ul class="how">
+      <li><b>Jez.</b> Sbírej barevné kuličky a menší koule, ať rosteš. Sníst jde jen toho, kdo je aspoň o čtvrtinu menší.</li>
+      <li><b>Pohyb.</b> Koule jede ke kurzoru (na telefonu levým joystickem). Čím větší, tím pomalejší.</li>
+      <li><b>Dělení (mezerník).</b> Rozdělí tě na půl a vystřelí kus dopředu. Ideální na dojedení kořisti. Kousky se po čase zase slijí.</li>
+      <li><b>Výstřel hmoty (W).</b> Vystřelí kousek hmoty. Krmením zelených virů jich uděláš víc.</li>
+      <li><b>Viry.</b> Velká koule se na viru roztrhne na kousky, malá se pod ním schová.</li>
+      <li><b>Schopnost (Q).</b> Každý má jinou. Čekání ukazuje kruh kolem tlačítka. Pasivní vlastnost platí pořád.</li>
+      <li><b>Ovládání.</b> Myš míří, mezerník dělí, W střílí, Q schopnost, Esc menu. Na mobilu: levý joystick a tlačítka vpravo.</li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js?v=1"></script>
+<script type="module" src="koule.js?v=1"></script>
+</body>
+</html>
