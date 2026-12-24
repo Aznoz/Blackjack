@@ -1,8 +1,8 @@
 // ŽRAVÉ KOULE – server: arény (agar.io), zbytek doplní boti. Jméno hráče se bere z účtu. WebSocket obsluhuje hlavní server na cestě /koule. Účty dodává init().
 import crypto from 'node:crypto';
-import * as K from './shared.js?v=2';
-import * as S from './sim.js?v=2';
-import { botThink } from './bot.js?v=2';
+import * as K from './shared.js?v=3';
+import * as S from './sim.js?v=3';
+import { botThink } from './bot.js?v=3';
 
 const MS_TICK = 1000 / K.TPS, IDLE_KICK_MS = 150_000, EMPTY_ARENA_MS = 60_000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPRSTUVXYZ';
@@ -54,6 +54,7 @@ function leave(ws) {
 }
 function handle(ws, msg) {
   if (msg.t === 'join') return join(ws, msg);
+  if (msg.t === 'ping') return send(ws, { t: 'pong', n: Number(msg.n) || 0 });   // neprodlužuje nečinnost
   const c = ws.ctx; if (!c) return; const { a, p } = c; c.lastIn = now();
   switch (msg.t) {
     case 'in': S.setInput(p, Number(msg.a), Number(msg.p)); if (Number.isFinite(msg.vw) && Number.isFinite(msg.vh)) p.view = [K.clamp(msg.vw, 300, 2600), K.clamp(msg.vh, 200, 1800)]; break;
@@ -79,14 +80,14 @@ export function handleConnection(ws) {
 }
 
 // ---------------------------------------------------------------- hodiny
-let acc = 0, last = now(), flip = 0;
+let acc = 0, last = now();
 function tickAll() {
   const t = now(); acc += Math.min(t - last, 250); last = t;
   while (acc >= MS_TICK) {
-    acc -= MS_TICK; flip ^= 1;
+    acc -= MS_TICK;
     for (const a of arenas.values()) {
-      if (!a.clients.size) continue; S.step(a.w);
-      if (flip) { for (const ws of a.clients) { const c = ws.ctx; if (c) send(ws, S.viewFor(a.w, c.p)); } S.clearEvents(a.w); }
+      if (!a.clients.size) continue; S.step(a.w); a.sn = (a.sn || 0) + 1; const full = a.sn % 2 === 0;   // buňky chodí každý tik, jídlo a viry každý druhý
+      for (const ws of a.clients) { const c = ws.ctx; if (c) send(ws, S.viewFor(a.w, c.p, full)); } S.clearEvents(a.w);
     }
   }
 }

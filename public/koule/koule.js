@@ -1,7 +1,7 @@
 // ŽRAVÉ KOULE – klient: menu, online arény, sólo proti botům, vykreslení a ovládání (myš, klávesnice, dotyk).
-import * as K from './shared.js?v=2';
-import * as S from './sim.js?v=2';
-import { botThink } from './bot.js?v=2';
+import * as K from './shared.js?v=3';
+import * as S from './sim.js?v=3';
+import { botThink } from './bot.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const CFG = window.KOULE_CONFIG || {};
@@ -126,7 +126,7 @@ function layout() { const d = Math.min(devicePixelRatio || 1, 2); L.dpr = d; L.w
 addEventListener('resize', () => { layout(); updateRotate(); }); layout();
 
 function newGame(mode, you) {
-  return { mode, you, players: new Map(), cells: new Map(), dying: [], vir: new Map(), ej: new Map(), pel: [], fx: [], parts: [], lb: [], feed: [], snap: null, camX: 2500, camY: 2500, zoom: 0.8, mass: 0, alive: 0, deadShown: false, hello: null, sim: null, me: null, lastSend: 0, lastIn: '', acc: 0, step: 0, paused: false, code: '', t0: performance.now(), prevMass: 0, bornAt: performance.now() };
+  return { mode, you, players: new Map(), cells: new Map(), dying: [], vir: new Map(), ej: new Map(), pel: [], fx: [], parts: [], lb: [], feed: [], snap: null, camX: 2500, camY: 2500, zoom: 0.8, mass: 0, alive: 0, deadShown: false, hello: null, sim: null, me: null, lastSend: 0, lastPing: 0, rtt: 0, aimH: [], lastIn: '', acc: 0, step: 0, paused: false, code: '', t0: performance.now(), prevMass: 0, bornAt: performance.now() };
 }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
@@ -138,7 +138,7 @@ function connect(joinMsg) {
   const sock = ws; const to = setTimeout(() => { if (!done) { setStatus('Server se probouzí, zkus to za chvilku.'); try { sock.close(); } catch (e) { /* nic */ } } }, 25000);
   sock.onopen = () => sock.send(JSON.stringify({ t: 'join', ...ident(), trait, ...joinMsg }));
   sock.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-    if (m.t === 'hello') { done = true; clearTimeout(to); startGame('online', m); } else if (m.t === 's') onSnap(m); else if (m.t === 'err') { done = true; clearTimeout(to); setStatus(m.msg); toast(m.msg); if (G) { toMenu(); setStatus(m.msg); } } else if (m.t === 'left') { /* odešli jsme */ } };
+    if (m.t === 'hello') { done = true; clearTimeout(to); startGame('online', m); } else if (m.t === 's') onSnap(m); else if (m.t === 'pong') { const r = (performance.now() - m.n) / 1000; if (G && r > 0 && r < 3) G.rtt = G.rtt ? G.rtt * 0.85 + r * 0.15 : r; } else if (m.t === 'err') { done = true; clearTimeout(to); setStatus(m.msg); toast(m.msg); if (G) { toMenu(); setStatus(m.msg); } } else if (m.t === 'left') { /* odešli jsme */ } };
   sock.onclose = () => { clearTimeout(to); if (sock !== ws) return; ws = null; if (G && G.mode === 'online' && !wantLeave) { $('connMsg').textContent = 'Spojení se přerušilo…'; $('conn').hidden = false; } else if (!done) setStatus('Spojení se nepovedlo. Zkus to znovu.'); };
   sock.onerror = () => {};
 }
@@ -188,11 +188,15 @@ function onSnap(m) {
   const seen = new Set();
   for (const [id, o, x, y, mass, fl] of m.cells) {
     seen.add(id); let c = G.cells.get(id);
-    if (!c) { c = { id, x, y, m: mass, o, fl, tx: x, ty: y, tm: mass }; G.cells.set(id, c); } else { c.tx = x; c.ty = y; c.tm = mass; c.fl = fl; }
+    if (!c) { c = { id, x, y, m: mass, o, fl, tx: x, ty: y, tm: mass, sx: x, sy: y, vx: 0, vy: 0, tk: m.tk, ts: now }; G.cells.set(id, c); }
+    else {
+      const dtk = m.tk - c.tk; if (dtk > 0) { const dtS = dtk / K.TPS, vx = (x - c.sx) / dtS, vy = (y - c.sy) / dtS, vl = Math.hypot(vx, vy); if (vl > 2600) { c.vx = c.vy = 0; c.x = x; c.y = y; } else { c.vx = vx; c.vy = vy; } }
+      c.sx = x; c.sy = y; c.tk = m.tk; c.ts = now; c.tm = mass; c.fl = fl;
+    }
   }
   for (const [id, c] of G.cells) if (!seen.has(id)) { G.cells.delete(id); const by = eatenBy.get(id); const eater = by ? G.cells.get(by) : null; G.dying.push({ c, t0: now, to: eater || null, fade: !eater }); }
-  syncMap(G.vir, m.vir, (a) => ({ id: a[0], x: a[1], y: a[2], m: a[3], feed: a[4] })); syncMap(G.ej, m.ej, (a) => ({ id: a[0], x: a[1], y: a[2], k: a[3], o: a[4] }));
-  G.pel = m.pel; G.lb = m.lb; G.alive = m.alive; G.mass = m.tm;
+  if (m.vir) syncMap(G.vir, m.vir, (a) => ({ id: a[0], x: a[1], y: a[2], m: a[3], feed: a[4] })); syncMap(G.ej, m.ej, (a) => ({ id: a[0], x: a[1], y: a[2], k: a[3], o: a[4] }));
+  if (m.pel) G.pel = m.pel; G.lb = m.lb; G.alive = m.alive; G.mass = m.tm;
   if (m.alive && m.tm > G.prevMass + 0.5 && !m.ev.some((e) => e[0] === 'eat' && e[6] === G.you)) sfx.pel(); G.prevMass = m.tm;
   if (!m.alive && !G.deadShown && now - G.bornAt > 800) { G.deadShown = true; setTimeout(() => { if (G && G.deadShown) showDead(m); }, 700); }
 }
@@ -250,13 +254,45 @@ function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
   readAim(); if (keys.has('W')) doEject();
   if (G.mode === 'solo' && !G.paused) {
-    G.acc += dt; while (G.acc >= 1 / K.TPS) { G.acc -= 1 / K.TPS; S.setInput(G.me, curAng, curPow); const W = G.sim; G.me.view = [G.vw || 900, G.vh || 500]; S.step(W); G.step++; if (G.step % 2 === 0) { const v = S.viewFor(W, G.me); S.clearEvents(W); onSnap(v); } }
-  } else if (G.mode === 'online' && t - G.lastSend > 50) { G.lastSend = t; const key = curAng.toFixed(2) + curPow.toFixed(2); if (key !== G.lastIn || t - (G.lastKeep || 0) > 400) { G.lastIn = key; G.lastKeep = t; send({ t: 'in', a: Math.round(curAng * 100) / 100, p: Math.round(curPow * 100) / 100, vw: Math.round(G.vw || 900), vh: Math.round(G.vh || 500) }); } }
+    G.acc += dt; while (G.acc >= 1 / K.TPS) { G.acc -= 1 / K.TPS; S.setInput(G.me, curAng, curPow); const W = G.sim; G.me.view = [G.vw || 900, G.vh || 500]; S.step(W); G.step++; const v = S.viewFor(W, G.me, G.step % 2 === 0); S.clearEvents(W); onSnap(v); }
+  } else if (G.mode === 'online' && t - G.lastSend > 33) { G.lastSend = t; if (t - G.lastPing > 2000) { G.lastPing = t; send({ t: 'ping', n: t }); } const key = curAng.toFixed(2) + curPow.toFixed(2); if (key !== G.lastIn || t - (G.lastKeep || 0) > 400) { G.lastIn = key; G.lastKeep = t; send({ t: 'in', a: Math.round(curAng * 100) / 100, p: Math.round(curPow * 100) / 100, vw: Math.round(G.vw || 900), vh: Math.round(G.vh || 500) }); } }
   smooth(dt); draw(performance.now()); hud();
 }
+// Pohyb: dopočítávání mezi snímky ze serveru. Cizí buňky jedou naměřenou rychlostí. Vlastní se navíc posunou o to,
+// kam by se dostaly podle tvého zaměřování za dobu odezvy, takže reagují hned a server je jen dorovnává.
+function ownCtx() {
+  const own = []; for (const c of G.cells.values()) if (c.o === G.you) own.push(c); if (!own.length) return null;
+  const pl = G.players.get(G.you), tr = pl ? pl.trait : trait, fl = own[0].fl, dash = (fl & 16) ? 1 : 0;
+  const mul = (tr === K.TR.dash ? 1.08 : tr === K.TR.tank ? 0.92 : 1) * ((fl & 1) ? 0.7 : 1) * ((fl & 4) ? 0.45 : 1);
+  let ctr = null; if (own.length > 1) { let sx = 0, sy = 0, sm = 0; for (const c of own) { sx += c.sx * c.tm; sy += c.sy * c.tm; sm += c.tm; } ctr = [sx / sm, sy / sm]; }
+  return { own, mul, dash, ctr };
+}
+function pvOf(c, X, ang, pow) {   // rychlost buňky podle pravidel serveru pro dané zaměření
+  const ca = Math.cos(ang), sa = Math.sin(ang); let dx = ca, dy = sa;
+  if (X.ctr) { const ex = X.ctr[0] + ca * 700 - c.sx, ey = X.ctr[1] + sa * 700 - c.sy, el = Math.hypot(ex, ey) || 1; dx = ex / el; dy = ey / el; }
+  const sp = K.speedOf(c.tm) * X.mul * (X.dash ? 3.4 : 1) * (X.dash ? 1 : pow); c.pvx = dx * sp; c.pvy = dy * sp; return c;
+}
 function smooth(dt) {
-  const kOwn = 1 - Math.exp(-dt / 0.045), kOth = 1 - Math.exp(-dt / 0.07), now = performance.now();
-  for (const c of G.cells.values()) { const k = c.o === G.you ? kOwn : kOth; c.x = lerp(c.x, c.tx, k); c.y = lerp(c.y, c.ty, k); c.m = lerp(c.m, c.tm, k); }
+  const now = performance.now(), kOth = 1 - Math.exp(-dt / 0.06), kOwn = 1 - Math.exp(-dt / 0.035), wr = K.WORLD;
+  const lead = G.mode === 'online' ? clamp((G.rtt || 0.08) + 0.017, 0.03, 0.28) : 0;   // o kolik je server pozadu za tvým vstupem
+  if (Number.isFinite(curAng + curPow)) G.aimH.push([now, curAng, curPow]); else if (!G.aimH.length) G.aimH.push([now, 0, 0]); while (G.aimH.length > 2 && now - G.aimH[1][0] > 450) G.aimH.shift();
+  const X = ownCtx(), H = G.aimH;
+  for (const c of G.cells.values()) {
+    const age = Math.min((now - c.ts) / 1000, 0.25); let tx, ty, k;
+    if (X && c.o === G.you) {
+      const L = lead + age, w0 = now - L * 1000; let ix = 0, iy = 0;
+      for (let i = 0; i < H.length; i++) {
+        const t0 = Math.max(H[i][0], w0), t1 = i + 1 < H.length ? H[i + 1][0] : now; if (t1 <= t0) continue;
+        pvOf(c, X, H[i][1], H[i][2]); const sec = (t1 - t0) / 1000; ix += c.pvx * sec; iy += c.pvy * sec;
+      }
+      const first = H[0][0]; if (w0 < first) { pvOf(c, X, H[0][1], H[0][2]); ix += c.pvx * (first - w0) / 1000; iy += c.pvy * (first - w0) / 1000; }
+      pvOf(c, X, curAng, curPow); tx = c.sx + ix + c.pvx * 0.035; ty = c.sy + iy + c.pvy * 0.035; k = kOwn;
+    } else { tx = c.sx + c.vx * (age + 0.06); ty = c.sy + c.vy * (age + 0.06); k = kOth; }
+    if (!Number.isFinite(tx + ty)) { tx = c.sx; ty = c.sy; }
+    const rr = K.radius(c.tm) * 0.5; tx = clamp(tx, rr, wr - rr); ty = clamp(ty, rr, wr - rr);
+    if (!Number.isFinite(c.x + c.y) || Math.hypot(tx - c.x, ty - c.y) > 700) { c.x = tx; c.y = ty; } else { c.x = lerp(c.x, tx, k); c.y = lerp(c.y, ty, k); }
+    c.m = lerp(c.m, c.tm, kOth);
+  }
   for (const v of G.vir.values()) { v.x = lerp(v.x, v.tx, kOth); v.y = lerp(v.y, v.ty, kOth); } for (const e of G.ej.values()) { e.x = lerp(e.x, e.tx, kOth); e.y = lerp(e.y, e.ty, kOth); }
   G.dying = G.dying.filter((d) => now - d.t0 < 160); G.fx = G.fx.filter((f) => now - f.t0 < 900); G.parts = G.parts.filter((p) => now - p.t0 < p.life);
 }
@@ -322,6 +358,7 @@ function drawMinimap(mc) {
 let hudKey = '';
 function hud() {
   const m = G.snap; if (!m) return; $('massNum').textContent = Math.round(m.tm);
+  { const ms = G.mode === 'online' && G.rtt ? Math.round(G.rtt * 1000) : 0, key = ms ? Math.round(ms / 5) : 0; if (key !== G.netKey) { G.netKey = key; const e = $('net'); e.textContent = ms ? 'Odezva ' + ms + ' ms' : ''; e.className = 'net' + (ms > 220 ? ' worse' : ms > 110 ? ' bad' : ''); } }
   const lbk = JSON.stringify(m.lb) + G.you; if (lbk !== hudKey) { hudKey = lbk; $('lb').innerHTML = '<h3>Žebříček</h3>' + m.lb.map((r, i) => `<div class="${r[0] === G.you ? 'me' : ''}"><span>${i + 1}. ${esc(r[1])}</span><em>${r[2]}</em></div>`).join(''); }
   const T = K.TRAITS[G.mode === 'solo' ? G.me.trait : trait]; const ab = $('abil'); const ready = m.cd <= 0 && m.alive; ab.style.setProperty('--c', T.c); ab.classList.toggle('ready', !!ready); ab.classList.toggle('run', m.act > 0);
   $('abRing').style.setProperty('--p', (m.cdMax ? clamp(m.cd / m.cdMax, 0, 1) * 100 : 0) + '%'); if (G.abTrait !== T.id) { G.abTrait = T.id; emblemCanvas($('abIc'), T.id, T.c); const b = $('tbA'); b.innerHTML = ''; const c2 = document.createElement('canvas'); c2.width = c2.height = 96; c2.style.cssText = 'width:44px;height:44px'; emblemCanvas(c2, T.id, T.c); b.append(c2); }

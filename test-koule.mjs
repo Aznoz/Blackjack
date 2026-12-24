@@ -1,9 +1,9 @@
 // Testy hry Žravé koule: pravidla simulace, traity, boti, server (arény, snímky, neviditelnost) a shoda klientských kopií.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as K from './koule/shared.js?v=2';
-import * as S from './koule/sim.js?v=2';
-import { botThink } from './koule/bot.js?v=2';
+import * as K from './koule/shared.js?v=3';
+import * as S from './koule/sim.js?v=3';
+import { botThink } from './koule/bot.js?v=3';
 const M = await import('./koule/koule.js');
 const ok = (m) => console.log('  ok ' + m), sec = (m) => console.log(m);
 const calm = (o = {}) => { const W = S.createWorld({ seed: 11, bots: false, ...o }); W.pel = []; W.vir = []; return W; };
@@ -22,7 +22,7 @@ sec('pravidla');
 sec('dělení, výstřel, slévání, viry');
 {
   const W = calm(); const a = mk(W); put(W, a, 2000, 2000, 100); S.setInput(a, 0, 1); S.split(W, a, 0); assert.equal(a.cells.length, 2); assert.ok(Math.abs(a.cells[0].m - 50) < 0.01); run(W, 10); assert.ok(a.cells[1].x > a.cells[0].x + 40, 'nová buňka vyletí'); ok('dělení na polovinu');
-  const t0 = W.tk; while (a.cells.length > 1 && W.tk - t0 < 40 * K.TPS) { S.setInput(a, 0, 0); S.step(W); } assert.equal(a.cells.length, 1); assert.ok(W.tk - t0 > 8 * K.TPS, 'slévání až po čase'); assert.ok(Math.abs(a.cells[0].m - 100) < 4); ok('buňky se po čase slijí');
+  const t0 = W.tk; while (a.cells.length > 1 && W.tk - t0 < 40 * K.TPS) { S.setInput(a, 0, 0); S.step(W); } assert.equal(a.cells.length, 1); assert.ok(W.tk - t0 > 5.5 * K.TPS, 'slévání až po čase'); assert.ok(Math.abs(a.cells[0].m - 100) < 4); ok('buňky se po čase slijí');
   const W2 = calm(); const b = mk(W2); put(W2, b, 2000, 2000, 20); S.eject(W2, b, 0); assert.equal(W2.ej.length, 0, 'malá buňka nestřílí'); b.cells[0].m = 100; S.eject(W2, b, 0); assert.equal(W2.ej.length, 1); assert.equal(b.cells[0].m, 84); ok('výstřel hmoty jen z velké buňky');
   const W3 = calm(); const c = mk(W3); put(W3, c, 2000, 2000, 300); W3.vir.push({ id: 9999, x: 2005, y: 2000, m: 100, feed: 0, vx: 0, vy: 0, dead: 0 }); run(W3, 2); assert.ok(c.cells.length >= 6, 'virus roztrhne velkou buňku: ' + c.cells.length); ok('virus roztrhne velkou buňku');
   const W4 = calm(); const d = mk(W4); put(W4, d, 2000, 2000, 40); W4.vir.push({ id: 9999, x: 2000, y: 2000, m: 100, feed: 0, vx: 0, vy: 0, dead: 0 }); run(W4, 3); assert.equal(d.cells.length, 1); ok('malá buňka virem nic neudělá');
@@ -48,6 +48,19 @@ sec('jídlo v snímku');
   const W = S.createWorld({ seed: 4, botFn: botThink, target: 14 }); const me = mk(W, 0, 'Já'); S.fillBots(W); me.view = [900, 560];
   for (let i = 0; i < 600; i++) { S.setInput(me, i * 0.03, 0.8); S.step(W); S.clearEvents(W); if (i % 20 === 0) { const v = S.viewFor(W, me); const [cx, cy] = S.center(me); const want = W.pel.filter((q) => Math.abs(q.x - cx) < 1020 && Math.abs(q.y - cy) < 680).length; assert.equal(v.pel.length / 3, want, 'jídlo v snímku odpovídá světu (tik ' + i + ')'); } }
   ok('snímek obsahuje přesně jídlo z výhledu (nic neblikne)');
+}
+sec('slévání po dělení');
+{
+  const meas = (m0) => { const W = calm(); const a = mk(W, 0); const put2 = (W2, p, x, y, m) => { p.cells[0].x = x; p.cells[0].y = y; p.cells[0].m = m; }; put2(W, a, 2500, 2500, m0); S.split(W, a, 0); let n = 0; for (; n < 30 * 60 && a.cells.length > 1; n++) { S.setInput(a, 0, 0.6); S.step(W); } return n / 30; };
+  const t100 = meas(100), t500 = meas(500); console.log('    slití po dělení: hmota 100 =', t100.toFixed(1), 's, hmota 500 =', t500.toFixed(1), 's');
+  assert.ok(t100 < 10 && t500 < 16, 'slévání je dost rychlé'); ok('buňky se po dělení slijí rychle');
+}
+sec('snímky: buňky každý tik, jídlo jen občas');
+{
+  const W = S.createWorld({ seed: 4, botFn: botThink, target: 14 }); const me = mk(W, 0, 'Já'); S.fillBots(W); me.view = [900, 560]; let full = 0, lite = 0, bytesFull = 0, bytesLite = 0;
+  for (let i = 0; i < 300; i++) { S.setInput(me, i * 0.03, 0.8); S.step(W); const f = i % 2 === 1, v = S.viewFor(W, me, f); S.clearEvents(W); assert.equal(v.tk, W.tk); const js = JSON.stringify(v).length; if (f) { assert.ok(Array.isArray(v.pel) && Array.isArray(v.vir)); full++; bytesFull += js; } else { assert.equal(v.pel, null); assert.equal(v.vir, null); assert.ok(v.cells.length > 0); lite++; bytesLite += js; } }
+  console.log('    průměrná velikost snímku: s jídlem', Math.round(bytesFull / full), 'B, bez jídla', Math.round(bytesLite / lite), 'B, dohromady při 30 Hz asi', Math.round((bytesFull + bytesLite) / (full + lite) * 30 / 1024), 'kB/s na hráče');
+  ok('snímky bez jídla mají buňky a tik, jídlo chodí každý druhý');
 }
 sec('boti a svět');
 {

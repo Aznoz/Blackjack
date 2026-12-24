@@ -1,7 +1,7 @@
 // ŽRAVÉ KOULE – umělá inteligence botů (3 úrovně: Nováček, Lovec, Stín). Volá se z kroku světa každé 3 tiky.
-import * as K from './shared.js?v=2';
-import { radius, clamp, TR } from './shared.js?v=2';
-import { center, rnd, split, ability } from './sim.js?v=2';
+import * as K from './shared.js?v=3';
+import { radius, clamp, TR } from './shared.js?v=3';
+import { center, rnd, split, ability } from './sim.js?v=3';
 
 const ratioOf = (p) => (p.trait === TR.tank ? 1.45 : K.EAT_RATIO);
 export function botThink(W, p) {

@@ -60,3 +60,5 @@ input { width:100%; min-height:48px; padding:8px 12px; background:rgba(6,20,26,.
 @media (max-width: 760px) { .traits { grid-template-columns:repeat(4, 1fr); } .lb { width:132px; font-size:11px; } #mm { width:84px; height:84px; } }
 @media (max-height: 520px) { .lb { display:none; } .tdesc { display:none; } }
 body.istouch .abil { display:none; } body.istouch .code { top:max(58px, calc(env(safe-area-inset-top) + 50px)); }
+
+.net { font-size:11px; color:var(--mut); text-shadow:0 1px 2px #000; min-width:64px; } .net.bad { color:#ffb347; } .net.worse { color:#ff6b6b; }

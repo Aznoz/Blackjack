@@ -12,7 +12,7 @@ export const radius = (m) => 6.5 * Math.sqrt(m);
 export const speedOf = (m) => 660 * Math.pow(m, -0.3);
 /** Přiblížení kamery podle celkové hmoty (jako v agar.io: čím větší, tím víc vidíš). */
 export const scaleOf = (totalMass) => Math.pow(Math.min(70 / radius(Math.max(totalMass, 1)), 1), 0.45);
-export const mergeTicks = (m, fast) => Math.round(TPS * clamp(10 + 0.02 * m, 10, 28) * (fast ? 0.5 : 1));
+export const mergeTicks = (m, fast) => Math.round(TPS * clamp(6 + 0.014 * m, 6, 18) * (fast ? 0.5 : 1));
 
 /** Speciální vlastnosti: pasivka je pořád zapnutá, schopnost se spouští klávesou Q / tlačítkem. cd = čekání v sekundách. */
 export const TRAITS = [

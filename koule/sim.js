@@ -1,6 +1,6 @@
 // ŽRAVÉ KOULE – simulace světa (server ji řídí 30× za sekundu; v sólo hře běží stejný kód v prohlížeči).
-import * as K from './shared.js?v=2';
-import { TPS, WORLD, MAXC, TR, radius, speedOf, clamp } from './shared.js?v=2';
+import * as K from './shared.js?v=3';
+import { TPS, WORLD, MAXC, TR, radius, speedOf, clamp } from './shared.js?v=3';
 
 const GRID = 160, GW = Math.ceil(WORLD / GRID) + 1;
 const gkey = (x, y) => Math.floor(clamp(x, 0, WORLD) / GRID) + Math.floor(clamp(y, 0, WORLD) / GRID) * GW;
@@ -110,7 +110,7 @@ export function step(W) {
       let dx = Math.cos(p.ang), dy = Math.sin(p.ang);
       if (ctr) { const ex = tgx - c.x, ey = tgy - c.y, el = Math.hypot(ex, ey) || 1; dx = ex / el; dy = ey / el; }   // víc buněk: každá míří na společný cíl, takže se k sobě přibližují
       let mx = dx * pw, my = dy * pw;
-      if (ctr && c.mt <= 0) { const gx = ctr[0] - c.x, gy = ctr[1] - c.y, gl = Math.hypot(gx, gy); if (gl > 4) { mx += (gx / gl) * 0.5; my += (gy / gl) * 0.5; } }   // po uplynutí času se sbíhají
+      if (ctr && c.mt <= 0) { const gx = ctr[0] - c.x, gy = ctr[1] - c.y, gl = Math.hypot(gx, gy); if (gl > 4) { mx += (gx / gl) * 0.85; my += (gy / gl) * 0.85; } }   // po uplynutí času se sbíhají
       c.x += mx * sp * dt + c.vx * dt; c.y += my * sp * dt + c.vy * dt; c.vx *= 0.9; c.vy *= 0.9; if (c.mt > 0) c.mt--;
       c.x = clamp(c.x, r * 0.5, WORLD - r * 0.5); c.y = clamp(c.y, r * 0.5, WORLD - r * 0.5);
       if (c.m > 40) c.m -= c.m * 0.0035 * (p.trait === TR.ghost ? 0.6 : p.trait === TR.vamp ? 1.25 : 1) * dt;
@@ -119,10 +119,11 @@ export function step(W) {
     const cs = p.cells;
     for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
       const a = cs[i], b = cs[j]; if (a.dead || b.dead) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, ra = radius(a.m), rb = radius(b.m);
-      if (a.mt <= 0 && b.mt <= 0) { if (d < Math.max(ra, rb) * 0.85) { const big = a.m >= b.m ? a : b, sm = big === a ? b : a; big.m += sm.m; sm.dead = 1; } }
+      if (a.mt <= 0 && b.mt <= 0) { if (d < Math.max(ra, rb) * 0.95) { const big = a.m >= b.m ? a : b, sm = big === a ? b : a; big.m += sm.m; sm.dead = 1; } }
       else if (d < ra + rb) { const push = (ra + rb - d) * 0.5, tot = a.m + b.m; a.x -= (dx / d) * push * (b.m / tot) * 1.6; a.y -= (dy / d) * push * (b.m / tot) * 1.6; b.x += (dx / d) * push * (a.m / tot) * 1.6; b.y += (dy / d) * push * (a.m / tot) * 1.6; }
     }
     p.cells = cs.filter((c) => !c.dead);
+    for (const c of p.cells) { const r = radius(c.m) * 0.5; c.x = clamp(c.x, r, WORLD - r); c.y = clamp(c.y, r, WORLD - r); }   // odtlačování nesmí vynést buňku ze světa
   }
   W.cells = W.cells.filter((c) => !c.dead);
   // vystřelená hmota a viry se pohybují
@@ -179,7 +180,7 @@ export function fillBots(W) {
 
 // ---------------------------------------------------------------- snímek pro jednoho hráče (jen to, co vidí)
 const r1 = (v) => Math.round(v * 10) / 10;
-export function viewFor(W, p, evAll = true) {
+export function viewFor(W, p, full = true) {
   const ct = p.alive ? center(p) : null; let cx, cy;
   if (ct) { [cx, cy] = ct; p.cam = [cx, cy]; } else { const lead = W.players.filter((q) => q.alive).sort((a, b) => b.mass - a.mass)[0]; const lc = lead ? center(lead) : null; [cx, cy] = lc || p.cam || [WORLD / 2, WORLD / 2]; p.cam = [cx, cy]; }
   const hw = clamp(p.view[0], 300, 2600) + 120, hh = clamp(p.view[1], 200, 1800) + 120;
@@ -191,8 +192,8 @@ export function viewFor(W, p, evAll = true) {
     const fl = (q.shield > 0 ? 1 : 0) | (q.ghost > 0 ? 2 : 0) | (q.slow > 0 ? 4 : 0) | (q.sp > 0 ? 8 : 0) | (q.dash > 0 ? 16 : 0) | (q.mag > 0 ? 32 : 0);
     cells.push([c.id, c.o, Math.round(c.x), Math.round(c.y), r1(c.m), fl]); owners.set(q.id, q);
   }
-  const pel = []; for (const q of W.pel) if (inView(q.x, q.y)) pel.push(Math.round(q.x), Math.round(q.y), q.c);   // pořadí jídla se mezi tiky mění, proto žádné indexy z mřížky
-  const vir = []; for (const v of W.vir) if (inView(v.x, v.y, 80)) vir.push([v.id, Math.round(v.x), Math.round(v.y), v.m, v.feed]);
+  const pel = full ? [] : null; if (full) for (const q of W.pel) if (inView(q.x, q.y)) pel.push(Math.round(q.x), Math.round(q.y), q.c);   // pořadí jídla se mezi tiky mění, proto žádné indexy z mřížky
+  const vir = full ? [] : null; if (full) for (const v of W.vir) if (inView(v.x, v.y, 80)) vir.push([v.id, Math.round(v.x), Math.round(v.y), v.m, v.feed]);
   const ej = []; for (const e of W.ej) if (inView(e.x, e.y, 20)) ej.push([e.id, Math.round(e.x), Math.round(e.y), e.k, e.o]);
   const pl = []; if (!p.known) p.known = new Set(); for (const [id, q] of owners) if (!p.known.has(id)) { p.known.add(id); pl.push([id, q.name, q.trait, q.hue, q.bot ? 1 : 0]); }
   const ev = W.ev.filter((e) => e[0] === 'kill' || (e[0] === 'eat' ? inView(e[3], e[4]) : e[0] === 'fx' ? inView(e[2], e[3], 400) : inView(e[1], e[2])));
