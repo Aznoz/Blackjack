@@ -1,7 +1,7 @@
 // ŽRAVÉ KOULE – klient: menu, online arény, sólo proti botům, vykreslení a ovládání (myš, klávesnice, dotyk).
-import * as K from './shared.js?v=1';
-import * as S from './sim.js?v=1';
-import { botThink } from './bot.js?v=1';
+import * as K from './shared.js?v=2';
+import * as S from './sim.js?v=2';
+import { botThink } from './bot.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const CFG = window.KOULE_CONFIG || {};

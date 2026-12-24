@@ -1,9 +1,9 @@
 // Testy hry Žravé koule: pravidla simulace, traity, boti, server (arény, snímky, neviditelnost) a shoda klientských kopií.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as K from './koule/shared.js?v=1';
-import * as S from './koule/sim.js?v=1';
-import { botThink } from './koule/bot.js?v=1';
+import * as K from './koule/shared.js?v=2';
+import * as S from './koule/sim.js?v=2';
+import { botThink } from './koule/bot.js?v=2';
 const M = await import('./koule/koule.js');
 const ok = (m) => console.log('  ok ' + m), sec = (m) => console.log(m);
 const calm = (o = {}) => { const W = S.createWorld({ seed: 11, bots: false, ...o }); W.pel = []; W.vir = []; return W; };
@@ -42,6 +42,12 @@ sec('traity');
   W = calm(); a = mk(W, T('vamp')); b = mk(W); put(W, a, 1000, 1000, 100); put(W, b, 1150, 1000, 200); S.ability(W, a); assert.ok(Math.abs(b.cells[0].m - 184) < 0.5 && Math.abs(a.cells[0].m - 108) < 0.5, 'vysátí ' + b.cells[0].m + ' ' + a.cells[0].m); ok('Upír: vysátí');
   W = calm(); a = mk(W, T('burst')); put(W, a, 1000, 1000, 200); S.ability(W, a); assert.equal(a.cells.length, 4); assert.ok(Math.abs(a.cells.reduce((s, c) => s + c.m, 0) - 200) < 0.01); ok('Bouchač: výbuch na 4 kusy');
   W = calm(); a = mk(W, T('burst')); put(W, a, 1000, 1000, 100); S.split(W, a, 0); assert.ok(a.cells[0].mt < K.mergeTicks(100, 0)); ok('Bouchač: rychlejší slévání');
+}
+sec('jídlo v snímku');
+{
+  const W = S.createWorld({ seed: 4, botFn: botThink, target: 14 }); const me = mk(W, 0, 'Já'); S.fillBots(W); me.view = [900, 560];
+  for (let i = 0; i < 600; i++) { S.setInput(me, i * 0.03, 0.8); S.step(W); S.clearEvents(W); if (i % 20 === 0) { const v = S.viewFor(W, me); const [cx, cy] = S.center(me); const want = W.pel.filter((q) => Math.abs(q.x - cx) < 1020 && Math.abs(q.y - cy) < 680).length; assert.equal(v.pel.length / 3, want, 'jídlo v snímku odpovídá světu (tik ' + i + ')'); } }
+  ok('snímek obsahuje přesně jídlo z výhledu (nic neblikne)');
 }
 sec('boti a svět');
 {

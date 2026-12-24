@@ -1,6 +1,6 @@
 // ŽRAVÉ KOULE – simulace světa (server ji řídí 30× za sekundu; v sólo hře běží stejný kód v prohlížeči).
-import * as K from './shared.js?v=1';
-import { TPS, WORLD, MAXC, TR, radius, speedOf, clamp } from './shared.js?v=1';
+import * as K from './shared.js?v=2';
+import { TPS, WORLD, MAXC, TR, radius, speedOf, clamp } from './shared.js?v=2';
 
 const GRID = 160, GW = Math.ceil(WORLD / GRID) + 1;
 const gkey = (x, y) => Math.floor(clamp(x, 0, WORLD) / GRID) + Math.floor(clamp(y, 0, WORLD) / GRID) * GW;
@@ -191,8 +191,7 @@ export function viewFor(W, p, evAll = true) {
     const fl = (q.shield > 0 ? 1 : 0) | (q.ghost > 0 ? 2 : 0) | (q.slow > 0 ? 4 : 0) | (q.sp > 0 ? 8 : 0) | (q.dash > 0 ? 16 : 0) | (q.mag > 0 ? 32 : 0);
     cells.push([c.id, c.o, Math.round(c.x), Math.round(c.y), r1(c.m), fl]); owners.set(q.id, q);
   }
-  const pel = []; const g0 = Math.floor(clamp(cx - hw, 0, WORLD) / GRID), g1 = Math.floor(clamp(cx + hw, 0, WORLD) / GRID), h0 = Math.floor(clamp(cy - hh, 0, WORLD) / GRID), h1 = Math.floor(clamp(cy + hh, 0, WORLD) / GRID);
-  for (let gx = g0; gx <= g1; gx++) for (let gy = h0; gy <= h1; gy++) { const a = W.grid.get(gx + gy * GW); if (a) for (const i of a) { const q = W.pel[i]; if (q && inView(q.x, q.y)) pel.push(Math.round(q.x), Math.round(q.y), q.c); } }
+  const pel = []; for (const q of W.pel) if (inView(q.x, q.y)) pel.push(Math.round(q.x), Math.round(q.y), q.c);   // pořadí jídla se mezi tiky mění, proto žádné indexy z mřížky
   const vir = []; for (const v of W.vir) if (inView(v.x, v.y, 80)) vir.push([v.id, Math.round(v.x), Math.round(v.y), v.m, v.feed]);
   const ej = []; for (const e of W.ej) if (inView(e.x, e.y, 20)) ej.push([e.id, Math.round(e.x), Math.round(e.y), e.k, e.o]);
   const pl = []; if (!p.known) p.known = new Set(); for (const [id, q] of owners) if (!p.known.has(id)) { p.known.add(id); pl.push([id, q.name, q.trait, q.hue, q.bot ? 1 : 0]); }

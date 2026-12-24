@@ -1,8 +1,8 @@
 // ŽRAVÉ KOULE – server: arény (agar.io), zbytek doplní boti. Jméno hráče se bere z účtu. WebSocket obsluhuje hlavní server na cestě /koule. Účty dodává init().
 import crypto from 'node:crypto';
-import * as K from './shared.js?v=1';
-import * as S from './sim.js?v=1';
-import { botThink } from './bot.js?v=1';
+import * as K from './shared.js?v=2';
+import * as S from './sim.js?v=2';
+import { botThink } from './bot.js?v=2';
 
 const MS_TICK = 1000 / K.TPS, IDLE_KICK_MS = 150_000, EMPTY_ARENA_MS = 60_000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPRSTUVXYZ';
