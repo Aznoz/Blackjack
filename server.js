@@ -1263,6 +1263,11 @@ async function handleApi(req, res, p) {
       const r = koule.api(p.slice('/api/koule/'.length), await readJson(req));
       return apiJson(res, r.status, r.json, cors);
     }
+    if (p.startsWith('/api/hadi/') && req.method === 'POST') { // Hadí aréna: me (jméno z účtu)
+      if (!hadi) return apiJson(res, 503, { error: 'Server se spouští.' }, cors);
+      const r = hadi.api(p.slice('/api/hadi/'.length), await readJson(req));
+      return apiJson(res, r.status, r.json, cors);
+    }
     if (p.startsWith('/api/dark/') && req.method === 'POST') { // Tma: me (profil), buy/equip (obchod se skiny)
       if (!dark) return apiJson(res, 503, { error: 'Server se spouští.' }, cors);
       const r = dark.api(p.slice('/api/dark/'.length), await readJson(req));
@@ -1404,6 +1409,10 @@ const server = http.createServer((req, res) => {
   if (p === '/koule/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     return res.end(JSON.stringify({ ok: true, ...(koule ? koule.stats() : {}), uptime: Math.round(process.uptime()) }));
+  }
+  if (p === '/hadi/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+    return res.end(JSON.stringify({ ok: true, ...(hadi ? hadi.stats() : {}), uptime: Math.round(process.uptime()) }));
   }
   if (p === '/dark/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
@@ -1554,6 +1563,12 @@ let koule = null;
 import('./koule/koule.js').then((m) => { m.init({ resolveAccount, markDirty, TOKEN_RE }); koule = m; console.log('Koule: načteno (WebSocket /koule).'); }).catch((e) => console.error('Koule se nenačetly:', e.message));
 kowss.on('connection', (ws) => { if (!koule) { ws.close(1013, 'Server se spouští, zkus to za chvilku.'); return; } koule.handleConnection(ws); });
 
+// Hadí aréna: /hadi = slither.io aréna (až 12 hráčů, zbytek boti, složka hadi/)
+const hdwss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+let hadi = null;
+import('./hadi/hadi.js').then((m) => { m.init({ resolveAccount, markDirty, TOKEN_RE }); hadi = m; console.log('Hadi: načteno (WebSocket /hadi).'); }).catch((e) => console.error('Hadi se nenačetli:', e.message));
+hdwss.on('connection', (ws) => { if (!hadi) { ws.close(1013, 'Server se spouští, zkus to za chvilku.'); return; } hadi.handleConnection(ws); });
+
 server.on('upgrade', (req, socket, head) => {
   let p;
   try { p = new URL(req.url, 'http://x').pathname; } catch (e) { return socket.destroy(); }
@@ -1561,7 +1576,7 @@ server.on('upgrade', (req, socket, head) => {
     socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
     return socket.destroy();
   }
-  const target = p === '/ws' ? wss : p === '/hockey' ? hwss : p === '/komora' ? kwss : p === '/bomba' ? bwss : p === '/stvanice' ? swss : p === '/sachy' ? cwss : p === '/obesenec' ? owss : p === '/kresleni' ? dwss : p === '/tanks' ? twss : p === '/arena' ? awss : p === '/bombic' ? bwss2 : p === '/hopik' ? hpwss : p === '/golf' ? gwss : p === '/mecha' ? mwss : p === '/fight' ? fwss : p === '/dark' ? dkwss : p === '/koule' ? kowss : null;
+  const target = p === '/ws' ? wss : p === '/hockey' ? hwss : p === '/komora' ? kwss : p === '/bomba' ? bwss : p === '/stvanice' ? swss : p === '/sachy' ? cwss : p === '/obesenec' ? owss : p === '/kresleni' ? dwss : p === '/tanks' ? twss : p === '/arena' ? awss : p === '/bombic' ? bwss2 : p === '/hopik' ? hpwss : p === '/golf' ? gwss : p === '/mecha' ? mwss : p === '/fight' ? fwss : p === '/dark' ? dkwss : p === '/koule' ? kowss : p === '/hadi' ? hdwss : null;
   if (!target) return socket.destroy();
   target.handleUpgrade(req, socket, head, (ws) => target.emit('connection', ws, req));
 });

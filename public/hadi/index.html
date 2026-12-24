@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hadí aréna</title>
+<meta name="theme-color" content="#0a1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a1020'/%3E%3Cpath d='M12 46c10 0 10-18 20-18s10 14 20 6' fill='none' stroke='%2357f0a0' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='52' cy='34' r='6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="hadi.css?v=2">
+</head>
+<body>
+
+<main id="menu" class="screen">
+  <canvas id="mbg" aria-hidden="true"></canvas>
+  <div class="mscroll">
+    <header class="top">
+      <a class="chip" id="back" href="../">← Herna</a>
+      <span class="right">
+        <button class="chip ico" id="fsBtn" type="button" aria-label="Celá obrazovka" hidden></button>
+        <button class="chip ico" id="muteBtn" type="button" aria-label="Zvuky"></button>
+      </span>
+    </header>
+    <h1 class="logo"><span>Hadí</span><span>aréna</span></h1>
+    <p class="sub" id="who">Zjišťuju, kdo jsi…</p>
+    <section class="picker">
+      <h2>Vyber si hada</h2>
+      <div class="skins" id="skins"></div>
+      <div class="tdesc" id="tdesc"></div>
+    </section>
+    <div class="col">
+      <div class="btns">
+        <button class="big primary" id="bOnline" type="button"><b>Hrát online</b><small>Aréna s dalšími hráči, zbytek doplní boti</small></button>
+        <div class="lvl" id="lvl" role="group" aria-label="Obtížnost botů"><button type="button" data-l="1">Nováček</button><button type="button" data-l="2" class="on">Lovec</button><button type="button" data-l="3">Stín</button></div>
+        <button class="big" id="bSolo" type="button"><b>Sólo proti botům</b><small>Hra jen pro tebe, bez internetu a bez čekání</small></button>
+        <button class="big" id="bPriv" type="button"><b>Soukromá aréna</b><small>Založ si vlastní a pošli kamarádům kód</small></button>
+        <form class="join" id="joinForm"><input id="code" maxlength="4" placeholder="KÓD" autocomplete="off" autocapitalize="characters" aria-label="Kód arény"><button class="big mini" type="submit"><b>Připojit</b></button></form>
+        <button class="big sm" id="bHow" type="button"><b>Jak hrát</b><small>Ovládání a pravidla</small></button>
+      </div>
+      <p class="status" id="status"></p>
+    </div>
+  </div>
+</main>
+
+<main id="game" class="screen" hidden>
+  <canvas id="cv"></canvas>
+  <div class="hud">
+    <div class="tl"><button class="pbtn" id="menuBtn" type="button" aria-label="Menu"></button><div class="mass" id="massBox"><small>Délka</small><b id="massNum">0</b></div><div class="rank"><small>Pořadí</small><b id="rankNum">-</b></div><span class="net" id="net"></span></div>
+    <div class="lb" id="lb"></div>
+    <div class="feed" id="feed"></div>
+    <canvas id="mm" width="120" height="120"></canvas>
+    <div class="code" id="codeChip" hidden></div>
+    <div class="bhint" id="bhint"><kbd>Mezerník</kbd> nebo <kbd>levé tlačítko</kbd> = zrychlení, stojí body</div>
+  </div>
+  <div class="touch" id="touch" hidden>
+    <div class="zone" id="zoneL"><div class="stick" id="stickL"><i></i></div></div>
+    <div class="tbtns">
+      <button type="button" id="tbB" class="s" aria-label="Zrychlit">ZRYCHLIT</button>
+      <button type="button" id="tbFs" aria-label="Celá obrazovka">FS</button>
+    </div>
+  </div>
+  <div class="overlay" id="dead" hidden><div class="box">
+    <h2>Konec hada</h2><p id="deadInfo"></p>
+    <div class="skins sm" id="skins2"></div>
+    <div class="btns2"><button class="big primary mini" id="bAgain" type="button"><b>Znovu</b></button><button class="big mini" id="bToMenu" type="button"><b>Menu</b></button></div>
+  </div></div>
+  <div class="overlay" id="pause" hidden><div class="box"><h2>Pauza</h2><p id="pauseInfo"></p><div class="btns2"><button class="big primary mini" id="bResume" type="button"><b>Pokračovat</b></button><button class="big mini" id="bLeave" type="button"><b>Odejít</b></button></div></div></div>
+  <div class="overlay" id="conn" hidden><div class="box"><h2 id="connMsg">Spojení se přerušilo…</h2><div class="btns2"><button class="big mini" id="bConnMenu" type="button"><b>Menu</b></button></div></div></div>
+  <div class="overlay" id="rotate" hidden><div class="box"><h2>Otoč telefon na šířku</h2><p>Ve hře je tak vidět mnohem víc.</p><button type="button" class="big mini" id="rotFs"><b>Celá obrazovka na šířku</b></button></div></div>
+</main>
+
+<div class="modal" id="howModal" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="howT">
+    <button class="x" type="button" data-close aria-label="Zavřít">×</button>
+    <h2 id="howT">Jak hrát</h2>
+    <ul class="how">
+      <li><b>Jez.</b> Sbírej barevné kuličky. Čím víc jíš, tím jsi delší a tlustší. Z mrtvých hadů zbude hodně jídla.</li>
+      <li><b>Zabíjej.</b> Kdo narazí hlavou do těla jiného hada, zemře. Zkus soupeři přeříznout cestu. Do sebe samého se narazit nedá.</li>
+      <li><b>Pozor.</b> Čelní srážka dvou hlav zabije oba. Okraj arény (červený kruh) zabíjí taky.</li>
+      <li><b>Zrychlení.</b> Mezerník nebo levé tlačítko myši (na telefonu tlačítko vpravo). Stojí body: ubývá ti délka a za ocasem zůstává jídlo, které si může vzít kdokoli. Čím jsi větší, tím víc to stojí. Pod 12 bodů už to nejde.</li>
+      <li><b>Zatáčení.</b> Had jede za kurzorem (na telefonu levý joystick). Větší had zatáčí pomaleji.</li>
+      <li><b>Po zrození</b> máš dvě vteřiny ochrany, hlava bliká.</li>
+    </ul>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js?v=1"></script>
+<script type="module" src="hadi.js?v=2"></script>
+</body>
+</html>
