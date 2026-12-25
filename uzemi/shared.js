@@ -1,14 +1,22 @@
 // ÚZEMNÍ VÁLKA – sdílené konstanty. Stejný soubor používá server (Node) i prohlížeč.
-export const VER = 1;
+// Hráči se pohybují plynule do všech směrů (jako v Paper.io), území je jemná mřížka N × N buněk.
+export const VER = 2;
 export const TPS = 20;                       // kroků světa za vteřinu
-export const N = 110;                        // mapa je mřížka N × N buněk
+export const SUB = 2;                        // dílčích kroků pohybu v jednom kroku světa
+export const N = 180;                        // mapa je mřížka N × N buněk (buňka je zhruba velikosti hlavy)
 export const CELLS = N * N;
-export const SPEED = 7.2;                    // buněk za vteřinu
-export const SPAWN_R = 2;                    // po zrození dostaneš území (2R+1)²: 5 × 5
+export const SPEED = 10;                     // buněk za vteřinu
+export const TURN = 4.0;                     // nejvyšší rychlost zatáčení (radiány za vteřinu), poloměr zatáčky je SPEED / TURN = 2,5 buňky
+export const SPAWN_R = 6;                    // po zrození dostaneš kruhové území o tomto poloměru (v buňkách)
 export const SPAWN_PROT = 2.5;               // vteřin ochrany po zrození
+export const KILL_R = 0.8;                   // vzdálenost, ve které hlava zasáhne stopu
+export const HEAD_R = 1.5;                   // vzdálenost čelní srážky dvou hlav
+export const SELF_SKIP = 7;                  // kolik posledních bodů vlastní stopy hlava nezasáhne (7 × 0,25 buňky)
+export const Q = 50;                         // přesnost souřadnic v síťových zprávách (1/Q buňky)
 export const MAX_HUMANS = 10, TARGET_POP = 10;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];   // směry: 0 nahoru, 1 doprava, 2 dolů, 3 doleva
+export const normAng = (a) => { a %= 6.283185307179586; return a > Math.PI ? a - 6.283185307179586 : a <= -Math.PI ? a + 6.283185307179586 : a; };
+export const angDiff = (to, from) => normAng(to - from);
 
 /** Barvy hráčů (každý hráč v aréně má jinou). */
 export const COLORS = [
@@ -23,3 +31,16 @@ export const idxOf = (x, y) => y * N + x;
 /** RLE zápis vrstvy území: dvojice [hodnota, počet, ...]. */
 export function rle(a) { const o = []; let v = a[0], n = 0; for (let i = 0; i < a.length; i++) { if (a[i] === v) n++; else { o.push(v, n); v = a[i]; n = 1; } } o.push(v, n); return o; }
 export function unrle(r, a) { let i = 0; for (let k = 0; k + 1 < r.length; k += 2) { const v = r[k] | 0, n = r[k + 1] | 0; for (let j = 0; j < n && i < a.length; j++) a[i++] = v; } }
+/** Přírůstky světa (ops), jedna sada pro server, sólo hru i testy:
+ *  1 id x y = stopě hráče id přibyl bod, 2 id = stopa hráče id zmizela, 3 id = celé území hráče id zmizelo, 5 id start délka = buňky start … start+délka-1 patří id. */
+export function applyOps(o, h) {
+  for (let i = 0; i < o.length;) {
+    switch (o[i]) {
+      case 1: h.pt(o[i + 1], o[i + 2] / Q, o[i + 3] / Q); i += 4; break;
+      case 2: h.tclear(o[i + 1]); i += 2; break;
+      case 3: h.terrClear(o[i + 1]); i += 2; break;
+      case 5: h.run(o[i + 1], o[i + 2], o[i + 3]); i += 4; break;
+      default: return;
+    }
+  }
+}

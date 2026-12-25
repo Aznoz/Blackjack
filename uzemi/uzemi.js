@@ -1,8 +1,8 @@
 // ÚZEMNÍ VÁLKA – server: arény (jako Paper.io), zbytek doplní boti. Jméno hráče se bere z účtu. WebSocket obsluhuje hlavní server na cestě /uzemi. Účty dodává init().
 import crypto from 'node:crypto';
-import * as K from './shared.js?v=1';
-import * as S from './sim.js?v=1';
-import { botThink } from './bot.js?v=1';
+import * as K from './shared.js?v=2';
+import * as S from './sim.js?v=2';
+import { botThink } from './bot.js?v=2';
 
 const MS_TICK = 1000 / K.TPS, IDLE_KICK_MS = 150_000, EMPTY_ARENA_MS = 60_000;
 const CODE_CHARS = 'ABCDEFGHJKLMNPRSTUVXYZ';
@@ -58,7 +58,7 @@ function handle(ws, msg) {
   if (msg.t === 'ping') return send(ws, { t: 'pong', n: Number(msg.n) || 0 });   // neprodlužuje nečinnost
   const c = ws.ctx; if (!c) return; const { a, p } = c; c.lastIn = now();
   switch (msg.t) {
-    case 'in': S.setInput(p, msg.d); break;
+    case 'in': S.setInput(p, msg.a); break;
     case 'respawn': if (!p.alive) S.spawn(a.w, p, Math.floor(Number(msg.skin))); break;
     case 'leave': leave(ws); send(ws, { t: 'left' }); break;
   }
