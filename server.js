@@ -5,6 +5,7 @@
  *  - WebSocket na /ws (autoritativní server: klient jen posílá akce)
  *  - účty podle tajného tokenu v prohlížeči, zůstatky se ukládají do data/players.json
  */
+const sklarna = require('./sklarna.cjs'); // hra Sklárna: klany, chat a žebříčky (HTTP /sklarna)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -1809,7 +1810,7 @@ async function shutdown() {
   console.log('Vypínám server…');
   for (const tb of tables.values()) if (tb.stakesHeld) tb.recoverFromError(); // vrátit rozehrané sázky
   saveNow();
-  await store.flush();
+  await Promise.all([store.flush(), sklarna.flush()]);
   process.exit(0);
 }
 

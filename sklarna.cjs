@@ -15,7 +15,7 @@ const FILE = env.SKLARNA_FILE || path.join(__dirname, 'sklarna-data.json'), clou
 /* ---------- úložiště: vše v paměti, změny se dávkově zapisují ---------- */
 const users = new Map(), clans = new Map(), chats = new Map(), names = new Map();
 const dirty = { u: new Set(), c: new Set(), m: new Set() };
-let ready = false, loading = null, flushing = false;
+let ready = false, loading = null, running = null;
 async function redis(cmds) {
   const r = await fetch(U.replace(/\/$/, '') + '/pipeline', { method: 'POST', headers: { Authorization: 'Bearer ' + T }, body: JSON.stringify(cmds), signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error('Upstash ' + r.status);
@@ -34,9 +34,14 @@ function load() {
     console.log(`[sklarna] načteno: ${users.size} hráčů, ${clans.size} klanů, úložiště: ${cloud ? 'Upstash' : 'soubor (na Renderu se po restartu smaže!)'}`);
   })().finally(() => { loading = null; }));
 }
+/* počká na rozběhnutý zápis a pak uloží i zbytek – při vypínání se tak nic neztratí */
 async function flush() {
-  if (!ready || flushing || !(dirty.u.size + dirty.c.size + dirty.m.size)) return;
-  flushing = true; const take = {}; for (const k in dirty) { take[k] = [...dirty[k]]; dirty[k].clear(); }
+  while (running) await running;
+  if (!ready || !(dirty.u.size + dirty.c.size + dirty.m.size)) return;
+  running = write().finally(() => { running = null; }); return running;
+}
+async function write() {
+  const take = {}; for (const k in dirty) { take[k] = [...dirty[k]]; dirty[k].clear(); }
   try {
     if (cloud) {
       const cmds = []; for (const [k, map] of [['u', users], ['c', clans], ['m', chats]]) {
@@ -46,9 +51,8 @@ async function flush() {
       await redis(cmds);
     } else { fs.writeFileSync(FILE + '.tmp', JSON.stringify({ u: [...users], c: [...clans], m: [...chats] })); fs.renameSync(FILE + '.tmp', FILE); }
   } catch (e) { for (const k in take) take[k].forEach(x => dirty[k].add(x)); console.error('[sklarna] zápis se nepovedl, zkusím znovu:', e.message); }
-  flushing = false;
 }
-setInterval(flush, FLUSH).unref();
+setInterval(() => { if (!running) flush(); }, FLUSH).unref();
 let ending = false;
 process.on('SIGTERM', () => { if (ending) return; ending = true; flush().finally(() => { if (process.listenerCount('SIGTERM') <= 1) process.exit(0); }); });
 
