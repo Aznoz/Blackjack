@@ -80,7 +80,7 @@ function limit(key, max, sec) { const t = Date.now(); let h = hits.get(key); if 
 setInterval(() => { const t = Date.now(); for (const [k, h] of hits) if (t > h.t) hits.delete(k); }, 60000).unref();
 
 const stars = u => u.st || 0, weekly = u => u.ev && u.ev === evId() ? u.es || 0 : 0;       // hvězdičky celkem / v tomhle závodě
-const pubU = u => ({ id: u.id, name: u.name, av: u.av, lvl: u.lvl, sc: stars(u), wk: weekly(u) });
+const pubU = u => ({ id: u.id, name: u.name, av: u.av, lvl: u.lvl, sc: stars(u), wk: weekly(u), fa: u.fa });
 const mem = c => c.members.map(i => users.get(i)).filter(Boolean);
 const pubC = c => { const m = mem(c); return { id: c.id, name: c.name, motto: c.motto, em: c.em, n: c.members.length, max: MAX_MEMBERS, sc: m.reduce((a, u) => a + stars(u), 0), wk: m.reduce((a, u) => a + weekly(u), 0) }; };
 const last = cid => { const m = chats.get(cid); return m && m.length ? m[m.length - 1].n : 0; };
@@ -105,6 +105,7 @@ const boss = (u, c) => { if (c.leader !== u.id) throw E('Tohle může jen vedouc
 const sync = (u, q) => {
   if (q.name !== undefined) { const n = clean(q.name, 14); if (n && n !== u.name) { limit('nm' + u.id, 5, 600); u.name = rude(n) ? 'Hráč' : n; save('u', u.id); } }
   if (q.av !== undefined && int(q.av, 0, EMOTES) !== u.av) { u.av = int(q.av, 0, EMOTES); save('u', u.id); }
+  if (typeof q.fa === 'string' && /^[0-5]{1,120}$/.test(q.fa) && q.fa !== u.fa) { u.fa = q.fa; save('u', u.id); }      // jak má opravenou továrnu
   if (q.lvl !== undefined) {
     const l = int(q.lvl, 1, 100000), s = int(q.st, 0, l * 3), cur = evId();                  // víc než 3 hvězdičky za úroveň mít nejde
     if (l > u.lvl) {
@@ -179,7 +180,7 @@ const open = {
   register(q, ip) {
     limit('rg' + ip, 12, 3600); const n = clean(q.name, 14) || 'Hráč', t = uid(24), id = uid(8);
     const u = { id, th: hash(t), name: rude(n) ? 'Hráč' : n, av: int(q.av, 0, EMOTES), lvl: 1, st: 0, ev: 0, es: 0, ea: 0, clan: null, at: Date.now() };
-    users.set(id, u); save('u', id); sync(u, { lvl: q.lvl, st: q.st, ev: q.ev, es: q.es }); return Object.assign({ id, t }, me(u));
+    users.set(id, u); save('u', id); sync(u, { lvl: q.lvl, st: q.st, ev: q.ev, es: q.es, fa: q.fa }); return Object.assign({ id, t }, me(u));
   }
 };
 const api = {
