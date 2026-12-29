@@ -10,10 +10,13 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 const PRE = '/sklarna', MAX_MEMBERS = 30, KEEP = 80, EMOTES = 40, FLUSH = +process.env.SKLARNA_FLUSH || 4000;
 const env = process.env, U = env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || Object.keys(env).filter(k => /^https:\/\/\S+\.upstash\.io/.test(env[k])).map(k => env[k])[0];
 const T = env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || Object.keys(env).filter(k => /(UPSTASH|REDIS)/i.test(k) && /TOKEN/i.test(k) && !/READ_?ONLY/i.test(k)).map(k => env[k])[0];
-/* týdenní závod o hvězdičky: první začíná 28. 12. 2026 v 17:37 našeho času, každý trvá 7 dní */
-const PACE = +env.SKLARNA_PACE || 12000, EV0 = Date.parse(env.SKLARNA_EVENT_START || '2026-12-28T16:37:00Z'), EVL = +env.SKLARNA_EVENT_LEN || 7 * 864e5;
+/* týdenní závod: první začal 28. 12. 2026, každý trvá od pondělí 18:00 do pondělí 18:00 */
+const PACE = +env.SKLARNA_PACE || 12000, EV0 = Date.parse(env.SKLARNA_EVENT_START || '2026-12-28T17:00:00Z'), EVL = +env.SKLARNA_EVENT_LEN || 7 * 864e5;
 const byStars = i => i % 2 === 1, MAXP = 90000;                          // liché závody = hvězdičky, sudé = skóre; nejvyšší uznané skóre za úroveň
-const evId = () => Date.now() < EV0 ? 0 : Math.floor((Date.now() - EV0) / EVL) + 1, evt = () => { const i = evId(); return { id: i, from: EV0 + Math.max(0, i - 1) * EVL, to: i ? EV0 + i * EVL : EV0, start: EV0, len: EVL, kind: byStars(i) ? 'stars' : 'pts' }; };
+// závody začínají každé pondělí v 18:00 pražského času, i když se přejde na letní čas
+const lastSun = (y, m) => { const d = new Date(Date.UTC(y, m, 31, 1)); return +d - d.getUTCDay() * 864e5; }, summer = t => { const y = new Date(t).getUTCFullYear(); return t >= lastSun(y, 2) && t < lastSun(y, 9); };
+const evAt = i => { const t = EV0 + (i - 1) * EVL; return EVL === 7 * 864e5 && summer(t) ? t - 36e5 : t; };
+const evId = () => { const t = Date.now(); if (t < EV0) return 0; const i = Math.floor((t - EV0) / EVL) + 1; return t >= evAt(i + 1) ? i + 1 : i; }, evt = () => { const i = evId(); return { id: i, from: evAt(Math.max(1, i)), to: i ? evAt(i + 1) : EV0, start: EV0, len: EVL, kind: byStars(i) ? 'stars' : 'pts' }; };
 const FILE = env.SKLARNA_FILE || path.join(__dirname, 'sklarna-data.json'), cloud = !!(U && T);
 
 /* ---------- úložiště: vše v paměti, změny se dávkově zapisují ---------- */
@@ -110,7 +113,7 @@ const sync = (u, q) => {
     }
     if (s > stars(u)) { u.st = s; save('u', u.id); }
     if (cur && +q.ev === cur) {
-      const one = byStars(cur) ? 3 : MAXP, e = Math.min(int(q.es, 0, l * one), Math.floor((Date.now() - (EV0 + (cur - 1) * EVL)) / PACE) * one + one);   // rychleji se hrát nedá
+      const one = byStars(cur) ? 3 : MAXP, e = Math.min(int(q.es, 0, l * one), Math.floor((Date.now() - evAt(cur)) / PACE) * one + one);   // rychleji se hrát nedá
       if (u.ev !== cur) { u.ev = cur; u.es = 0; u.ea = 0; }
       if (e > u.es) { u.es = e; u.ea = Date.now(); save('u', u.id); }
     }
